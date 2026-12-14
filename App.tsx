@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Animated, BackHandler, Easing, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StatusBar, StyleSheet, Text as NativeText, TextInput, useColorScheme, View, type TextProps } from 'react-native';
+import { Alert, Animated, BackHandler, Easing, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StatusBar, StyleSheet, Text as NativeText, TextInput, useColorScheme, View, type TextProps } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFonts, Poppins_400Regular, Poppins_600SemiBold, Poppins_700Bold, Poppins_800ExtraBold } from '@expo-google-fonts/poppins';
 import type { Session } from '@supabase/supabase-js';
@@ -57,6 +57,7 @@ import { bindSyncUser, currentSyncUserId, flushOutbox, subscribeSync, watchConne
 import { readListCache, subscribeListCache } from './src/core/sync/listCache';
 import { subscribeShoppingChanges } from './src/core/sync/realtime';
 import { LaunchSplash } from './src/features/launch/LaunchSplash';
+import { WelcomeScreen } from './src/features/launch/WelcomeScreen';
 import { CANETO_API } from './src/core/api';
 import * as SplashScreen from 'expo-splash-screen';
 
@@ -67,6 +68,21 @@ type TabId = 'lists' | 'stores' | 'social' | 'settings';
 const tabOrder: TabId[] = ['lists', 'stores', 'social', 'settings'];
 const errorMessage = (error: unknown) => Alert.alert('Não foi possível continuar', getErrorMessage(error));
 const Text = ({ style, ...props }: TextProps) => <NativeText {...props} style={[{ fontFamily: theme.font.regular }, style]} />;
+
+/** Resolve com null se a promessa demorar mais que `ms`; a promessa original continua rodando. */
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | null> {
+  return new Promise(resolve => {
+    const timer = setTimeout(() => resolve(null), ms);
+    promise.then(value => { clearTimeout(timer); resolve(value); }, () => { clearTimeout(timer); resolve(null); });
+  });
+}
+const seenAccountKey = (userId: string) => `caneto_seen_account_${userId}`;
+function hasSeenAccount(userId: string) {
+  try { return typeof localStorage !== 'undefined' && localStorage.getItem(seenAccountKey(userId)) === 'true'; } catch { return false; }
+}
+function markAccountSeen(userId: string) {
+  try { if (typeof localStorage !== 'undefined') localStorage.setItem(seenAccountKey(userId), 'true'); } catch { /* sem armazenamento local */ }
+}
 
 export default function App() {
   const insets = useSafeAreaInsets();
@@ -108,6 +124,16 @@ export default function App() {
   const [onboardingRequired, setOnboardingRequired] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
   const [selectedFriend, setSelectedFriend] = useState<SocialFriend | null>(null);
+  // Pré-carregamento: a tela inicial só aparece quando os dados da conta chegam.
+  const [readyUserId, setReadyUserId] = useState<string | null>(null);
+  const [bootMode, setBootMode] = useState<'launch' | 'welcome'>('launch');
+  const [bootStep, setBootStep] = useState('Carregando suas listas...');
+  const [bootFirstTime, setBootFirstTime] = useState(false);
+  const [listsLoaded, setListsLoaded] = useState(false);
+  const [purchasesLoaded, setPurchasesLoaded] = useState(false);
+  const [profileLoaded, setProfileLoaded] = useState(false);
+  const initialSessionUserRef = useRef<string | null | undefined>(undefined);
+  const bootedOnceRef = useRef(false);
   const pendingDeletedItemRef = useRef<{ item: ShoppingItem; listId: string } | null>(null);
   const [tabTranslateX] = useState(() => new Animated.Value(0));
   const [tabOpacity] = useState(() => new Animated.Value(1));
@@ -188,8 +214,8 @@ export default function App() {
   useEffect(() => {
     const fallbackTimer = setTimeout(() => setStarting(false), 3000);
     supabase.auth.getSession()
-      .then(({ data, error }) => { if (error) throw error; bindSyncUser(data.session?.user.id ?? ''); setSession(data.session); })
-      .catch(errorMessage)
+      .then(({ data, error }) => { if (error) throw error; initialSessionUserRef.current = data.session?.user.id ?? null; bindSyncUser(data.session?.user.id ?? ''); setSession(data.session); })
+      .catch(error => { initialSessionUserRef.current = null; errorMessage(error); })
       .finally(() => {
         clearTimeout(fallbackTimer);
         setStarting(false);
@@ -217,45 +243,96 @@ export default function App() {
     });
     return () => { stopNet(); stopRemote(); if (timer) clearTimeout(timer); };
   }, [session?.user.id, refresh]);
+  const applyProfile = useCallback((userId: string, nextProfile: Profile | null) => {
+    setProfile(nextProfile);
+    const localDone = typeof localStorage !== 'undefined' && localStorage.getItem(`caneto_onboarding_completed_${userId}`) === 'true';
+    const hasIdentity = !!(nextProfile?.username?.trim() && nextProfile?.displayName?.trim());
+    const hasPrefs = Boolean((nextProfile?.preferences as Record<string, unknown> | undefined)?.hasCompletedOnboarding);
+    if (!localDone && (!hasIdentity || !hasPrefs)) {
+      setOnboardingRequired(true);
+      setOnboardingOpen(true);
+    } else {
+      setOnboardingRequired(false);
+    }
+  }, []);
+
+  // Ao abrir o app ou entrar/trocar de conta, carrega listas, perfil, compras e
+  // amigos antes de mostrar a tela inicial. Na abertura fria a splash segura a
+  // tela; ao entrar numa conta aparece a tela de boas-vindas.
   useEffect(() => {
-    if (!session?.user.id) return;
+    const userId = session?.user.id;
+    if (!userId) { setReadyUserId(null); return; }
     let active = true;
-    canetoData.profile(session.user.id)
-      .then(nextProfile => {
-        if (!active) return;
-        setProfile(nextProfile);
-        const localDone = typeof localStorage !== 'undefined' && localStorage.getItem(`caneto_onboarding_completed_${session.user.id}`) === 'true';
-        const hasIdentity = !!(nextProfile?.username?.trim() && nextProfile?.displayName?.trim());
-        const hasPrefs = Boolean((nextProfile?.preferences as Record<string, unknown> | undefined)?.hasCompletedOnboarding);
-        if (!localDone && (!hasIdentity || !hasPrefs)) {
-          setOnboardingRequired(true);
-          setOnboardingOpen(true);
-        } else {
-          setOnboardingRequired(false);
-        }
-      })
-      .catch(() => undefined);
+    const isLaunch = !bootedOnceRef.current && (initialSessionUserRef.current === undefined || initialSessionUserRef.current === userId);
+    bootedOnceRef.current = true;
+    setBootMode(isLaunch ? 'launch' : 'welcome');
+    setBootFirstTime(!hasSeenAccount(userId));
+    setBootStep('Carregando suas listas...');
+    setReadyUserId(null);
+    setListsLoaded(false);
+    setPurchasesLoaded(false);
+    setProfileLoaded(false);
+    bindSyncUser(userId);
+    const startedAt = Date.now();
+    const minDuration = isLaunch ? 0 : 1400;
+
+    void (async () => {
+      const listsPromise = loadLists(userId);
+      listsPromise.then(next => { if (active && currentSyncUserId() === userId) setLists(next); }).catch(() => undefined)
+        .finally(() => { if (active) setListsLoaded(true); });
+      const profilePromise = canetoData.profile(userId);
+      profilePromise.then(next => { if (active) applyProfile(userId, next); }).catch(() => undefined)
+        .finally(() => { if (active) setProfileLoaded(true); });
+      const purchasesPromise = canetoData.purchases(userId);
+      purchasesPromise.then(next => { if (active) setPurchases(next); }).catch(() => undefined)
+        .finally(() => { if (active) setPurchasesLoaded(true); });
+
+      const loadedLists = await withTimeout(listsPromise, isLaunch ? 6000 : 8000);
+      if (!active) return;
+      setBootStep('Sincronizando amigos e preferências...');
+      const socialPromise = loadSocialData(userId, loadedLists ? { lists: loadedLists } : undefined);
+      socialPromise.then(data => { if (active) setSocialData(data); }).catch(() => undefined);
+      await Promise.all([
+        withTimeout(profilePromise, 4000),
+        withTimeout(purchasesPromise, 4000),
+        withTimeout(socialPromise, 4000),
+      ]);
+      const wait = minDuration - (Date.now() - startedAt);
+      if (wait > 0) await new Promise(resolve => setTimeout(resolve, wait));
+      if (!active) return;
+      markAccountSeen(userId);
+      setReadyUserId(userId);
+    })();
     return () => { active = false; };
-  }, [session?.user.id]);
+  }, [session?.user.id, applyProfile]);
   useEffect(() => {
     if (!session || tab !== 'settings') return;
     let active = true;
     Promise.all([canetoData.profile(session.user.id), canetoData.purchases(session.user.id)])
-      .then(([nextProfile, nextPurchases]) => { if (active) { setProfile(nextProfile); setPurchases(nextPurchases); } })
-      .catch(errorMessage);
+      .then(([nextProfile, nextPurchases]) => { if (active) { setProfile(nextProfile); setPurchases(nextPurchases); setPurchasesLoaded(true); } })
+      .catch(() => undefined);
     return () => { active = false; };
   }, [session?.user.id, tab]);
+  // Recarrega a Social ao abrir a aba ou quando o conjunto de listas muda. Com
+  // dados já na tela, atualiza em silêncio (sem skeleton nem alerta).
+  const socialListsKey = lists.map(list => `${list.id}:${list.items.length}`).join('|');
+  const listsRef = useRef(lists);
+  listsRef.current = lists;
+  const hasSocialData = !!socialData;
   useEffect(() => {
     if (!session || tab !== 'social') return;
     let active = true;
-    setSocialLoading(true);
+    const silent = hasSocialData;
+    if (!silent) setSocialLoading(true);
     setSocialError(false);
-    loadSocialData(session.user.id, { lists })
+    loadSocialData(session.user.id, { lists: listsRef.current })
       .then(data => { if (active) setSocialData(data); })
-      .catch(error => { if (active) { setSocialError(true); errorMessage(error); } })
+      .catch(error => { if (active && !silent) { setSocialError(true); errorMessage(error); } })
       .finally(() => { if (active) setSocialLoading(false); });
     return () => { active = false; };
-  }, [session?.user.id, tab, lists]);
+    // hasSocialData fica de fora de propósito: só decide se a recarga é silenciosa.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session?.user.id, tab, socialListsKey]);
 
   useEffect(() => {
     if (!session || tab !== 'social' || socialSearch.trim().length < 2) {
@@ -529,6 +606,18 @@ export default function App() {
     </View>
   </ScrollView></KeyboardAvoidingView></SafeAreaView>;
 
+  if (readyUserId !== session.user.id) {
+    if (bootMode === 'launch') return <LaunchSplash dark={isDark} />;
+    const metadataName = typeof session.user.user_metadata?.full_name === 'string' ? session.user.user_metadata.full_name : '';
+    return <WelcomeScreen
+      dark={isDark}
+      name={profile?.displayName || metadataName || session.user.email?.split('@')[0] || ''}
+      avatarUrl={profile?.avatarUrl}
+      firstTime={bootFirstTime}
+      step={bootStep}
+    />;
+  }
+
   return <SafeAreaView style={[styles.root, { backgroundColor: isDark ? '#080D1A' : '#F8FAFC' }]} edges={['top', 'left', 'right']}><SoundEngine /><StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />{selected?.domain ? <ShoppingListScreen
     list={selected.domain}
     busy={busy}
@@ -558,6 +647,7 @@ export default function App() {
   /> : <View style={styles.tabContentContainer}>
     <Animated.View style={[styles.screenArea, { opacity: tabOpacity, transform: [{ translateX: tabTranslateX }] }]}>
       {tab === 'lists' && <ListsOverview
+        loading={!listsLoaded && lists.length === 0}
         lists={lists.map(list => list.domain).filter((list): list is ShoppingList => !!list)}
         activeListId={selectedId ?? undefined}
         onSelectList={list => setSelectedId(list.id)}
@@ -656,7 +746,7 @@ export default function App() {
         })} />}
       {tab === 'social' && <SocialScreen
         {...(socialData ?? { friends: [] })}
-        friendsLoading={socialLoading}
+        friendsLoading={socialLoading || (!socialData && !socialError)}
         friendsError={socialError}
         searchQuery={socialSearch}
         searchResults={socialResults}
@@ -678,6 +768,8 @@ export default function App() {
       {tab === 'settings' && <SettingsScreen
         profile={{ email: session.user.email, displayName: profile?.displayName, username: profile?.username, avatarUrl: profile?.avatarUrl }}
         plan={profile ? { tier: profile.planTier ?? 'free', scansUsed: profile.aiScansUsedThisMonth ?? 0, scansLimit: profile.aiScansLimit ?? 0 } : undefined}
+        profileLoading={!profileLoaded}
+        purchasesLoading={!purchasesLoaded}
         purchases={{ totalSpent: purchases.reduce((sum, purchase) => sum + purchase.totalSpent, 0), totalPurchases: purchases.length, totalItems: purchases.reduce((sum, purchase) => sum + purchase.totalItems, 0) }}
         preferences={preferences}
         version={CURRENT_APP_VERSION}
@@ -1014,6 +1106,7 @@ export default function App() {
       }}
       onShareListWithFriend={async (listId, friend) => {
         if (!session) return;
+        if (!friend.userId) throw new Error('Este amigo ainda não tem um perfil vinculado no Caneto.');
         const targetList = lists.find(l => l.id === listId);
         await shareListWithFriend(
           listId,
@@ -1021,7 +1114,7 @@ export default function App() {
           session.user.id,
           profile?.displayName || session.user.email?.split('@')[0] || 'Usuário',
           profile?.username || '',
-          friend.id
+          friend.userId,
         );
         await refresh(session.user.id);
       }}

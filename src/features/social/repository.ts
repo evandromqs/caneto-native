@@ -16,6 +16,51 @@ type ShareRow = {
 };
 type PublicProfileRow = { id: string; username: string | null; display_name: string | null; avatar_url: string | null };
 
+const cleanUsername = (value: string) => value.trim().toLowerCase().replace(/^@/, '');
+
+type MaskedProfileRow = PublicProfileRow & { is_photo_public?: boolean | null };
+
+/** Esconde a foto de quem marcou a foto como privada; emoji continua visível (igual ao web app). */
+function maskAvatar<T extends { avatar_url: string | null; is_photo_public?: boolean | null }>(row: T): T {
+  const avatar = row.avatar_url ?? '';
+  const isPhoto = /^(https?:|data:image\/)/i.test(avatar);
+  return row.is_photo_public === false && isPhoto ? { ...row, avatar_url: null } : row;
+}
+
+/**
+ * Perfis públicos por id e por @usuário. Se a view public_profiles não existir
+ * ou não devolver nada, usa a RPC get_target_user_profile, como o web app.
+ */
+async function loadPublicProfiles(ids: string[], usernames: string[]): Promise<PublicProfileRow[]> {
+  if (!ids.length && !usernames.length) return [];
+  const found = new Map<string, PublicProfileRow>();
+  const add = (rows: MaskedProfileRow[] | null | undefined) => {
+    for (const row of rows ?? []) if (row?.id) found.set(row.id, maskAvatar(row));
+  };
+  const select = 'id,username,display_name,avatar_url';
+  const [byId, byName] = await Promise.all([
+    ids.length ? supabase.from('public_profiles').select(select).in('id', ids) : Promise.resolve({ data: [], error: null }),
+    usernames.length ? supabase.from('public_profiles').select(select).in('username', usernames) : Promise.resolve({ data: [], error: null }),
+  ]);
+  add(byId.data as MaskedProfileRow[] | null);
+  add(byName.data as MaskedProfileRow[] | null);
+  const missingIds = ids.filter(id => !found.has(id));
+  const knownNames = new Set([...found.values()].map(row => cleanUsername(row.username ?? '')));
+  const missingNames = usernames.filter(name => !knownNames.has(name));
+  if (missingIds.length || missingNames.length) {
+    const targets = [
+      ...missingIds.map(id => ({ target_id: id, target_username: null })),
+      ...missingNames.map(name => ({ target_id: null, target_username: name })),
+    ].slice(0, 40);
+    const results = await Promise.all(targets.map(target =>
+      Promise.resolve(supabase.rpc('get_target_user_profile', target)).catch(() => ({ data: null, error: true }))));
+    for (const result of results) {
+      if (!result.error && Array.isArray(result.data)) add(result.data as MaskedProfileRow[]);
+    }
+  }
+  return [...found.values()];
+}
+
 export type SocialDataProps = Pick<SocialScreenProps, 'friends' | 'invitations' | 'accessedLists' | 'ranking'>;
 
 async function currentUser(expectedId: string) {
@@ -99,10 +144,14 @@ export async function loadSocialData(
     ...friendsRaw.map(friend => friend.user_id === userId ? friend.friend_id : friend.user_id),
     ...accessedRows.map(list => list.user_id),
   ].filter((id): id is string => !!id && id !== userId))];
-  const publicProfilesResult = otherIds.length ? await supabase.from('public_profiles')
-    .select('id,username,display_name,avatar_url').in('id', otherIds) : { data: [], error: null };
+  // Pedidos antigos por @usuário ainda não têm friend_id: busca também pelo username.
+  const otherUsernames = [...new Set(friendsRaw.map(row => cleanUsername(
+    row.user_id === userId ? row.friend_username : (row.requester_username || row.friend_username) || '',
+  )).filter(name => !!name && name !== username))];
+  const profileRows = await loadPublicProfiles(otherIds, otherUsernames);
   // Missing public_profiles must not hide actual friendship/list rows.
-  const profiles = new Map(((publicProfilesResult.data ?? []) as PublicProfileRow[]).map(row => [row.id, row]));
+  const profiles = new Map(profileRows.map(row => [row.id, row]));
+  const profilesByUsername = new Map(profileRows.filter(row => row.username).map(row => [cleanUsername(row.username ?? ''), row]));
 
   const sharedCounts = new Map<string, Set<string>>();
   for (const share of shares) {
@@ -117,12 +166,16 @@ export async function loadSocialData(
       (username && row.friend_username.toLowerCase().replace(/^@/, '') === username))
     .map(row => {
       const outgoing = row.user_id === userId;
-      const otherId = outgoing ? row.friend_id : row.user_id;
-      const other = otherId ? profiles.get(otherId) : undefined;
+      const otherUsername = cleanUsername(outgoing ? row.friend_username : (row.requester_username || row.friend_username) || '');
+      const other = (outgoing ? row.friend_id && profiles.get(row.friend_id) : profiles.get(row.user_id))
+        || (otherUsername ? profilesByUsername.get(otherUsername) : undefined) || undefined;
+      const otherId = (outgoing ? row.friend_id : row.user_id) || other?.id || undefined;
       const status: SocialFriend['status'] = row.status === 'accepted' ? 'accepted' : outgoing ? 'pending_sent' : 'pending_received';
+      const fallbackName = outgoing ? row.friend_name : row.requester_name || row.friend_name;
+      const name = (other?.display_name || fallbackName || other?.username || otherUsername || 'Usuário Caneto').trim();
       return {
-        id: row.id, name: other?.display_name || (outgoing ? row.friend_name : row.requester_name || row.friend_name),
-        username: other?.username || (outgoing ? row.friend_username : row.requester_username || ''),
+        id: row.id, userId: otherId, name,
+        username: cleanUsername(other?.username || otherUsername || ''),
         avatarUrl: other?.avatar_url ?? undefined, status,
         sharedListsCount: otherId ? sharedCounts.get(otherId)?.size ?? 0 : 0,
       };
@@ -166,7 +219,6 @@ export async function loadSocialData(
   };
 }
 
-const cleanUsername = (value: string) => value.trim().toLowerCase().replace(/^@/, '');
 
 async function ownUsername(userId: string): Promise<string> {
   const { data, error } = await supabase.from('profiles').select('username').eq('id', userId).maybeSingle();
@@ -174,7 +226,7 @@ async function ownUsername(userId: string): Promise<string> {
   return cleanUsername(data?.username ?? '');
 }
 
-type SearchRow = { id: string; username: string; display_name: string | null; avatar_url: string | null };
+type SearchRow = { id: string; username: string; display_name: string | null; avatar_url: string | null; is_photo_public?: boolean | null };
 
 /** Approximate search uses the same privacy-aware RPC as SocialTab.tsx with direct profiles fallback. */
 export async function searchSocialUsers(userId: string, term: string): Promise<SocialSearchResult[]> {
@@ -209,7 +261,7 @@ export async function searchSocialUsers(userId: string, term: string): Promise<S
 
       const { data: fallbackData } = await supabase
         .from('profiles')
-        .select('id,username,display_name,avatar_url')
+        .select('id,username,display_name,avatar_url,is_photo_public')
         .or(orConditions)
         .neq('id', userId)
         .limit(20);
@@ -230,8 +282,9 @@ export async function searchSocialUsers(userId: string, term: string): Promise<S
       (row.user_id === match.id && row.friend_id === userId));
     const relationship: SocialFriend['status'] | undefined = !existing ? undefined :
       existing.status === 'accepted' ? 'accepted' : existing.user_id === userId ? 'pending_sent' : 'pending_received';
+    const visible = maskAvatar(match);
     return { id: match.id, name: match.display_name || match.username, username: match.username,
-      avatarUrl: match.avatar_url ?? undefined, relationship };
+      avatarUrl: visible.avatar_url ?? undefined, relationship };
   });
 }
 

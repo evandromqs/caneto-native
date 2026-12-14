@@ -4,6 +4,8 @@ import { Image, Linking, Pressable, ScrollView, StyleSheet, Switch, Text, View }
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ConfirmModal } from '../../ui/ConfirmModal';
 import { ModalSheet } from '../../ui/ModalSheet';
+import { Avatar } from '../../ui/Avatar';
+import { SkeletonSection } from '../../ui/Skeleton';
 import { createThemedStyles, theme } from '../../ui/theme';
 import { triggerHaptic } from '../../core/device/haptics';
 import { playSound } from '../../core/device/sounds';
@@ -26,6 +28,10 @@ export type SettingsScreenProps = {
   profile: SettingsProfile;
   plan?: PlanInfo;
   purchases?: PurchaseSummary;
+  /** Perfil (plano, nome, foto) ainda carregando: mostra skeleton no lugar. */
+  profileLoading?: boolean;
+  /** Resumo de compras ainda carregando: mostra skeleton no lugar dos números. */
+  purchasesLoading?: boolean;
   preferences?: SettingsPreferences;
   version?: string;
   buildDate?: string;
@@ -115,16 +121,9 @@ function ToggleRow({ icon, title, description, value, onChange, disabled, last =
   );
 }
 
-function Avatar({ profile }: { profile: SettingsProfile }) {
+function ProfileAvatar({ profile }: { profile: SettingsProfile }) {
   const name = profile.displayName || profile.email?.split('@')[0] || 'Usuário Caneto';
-  const uri = profile.avatarUrl;
-  return (
-    <View style={styles.avatar}>
-      {uri?.startsWith('http') || uri?.startsWith('data:')
-        ? <Image source={{ uri }} style={styles.avatarImage} />
-        : <Text style={styles.avatarLetter}>{uri?.replace(/^emoji:/, '') || name.charAt(0).toUpperCase()}</Text>}
-    </View>
-  );
+  return <Avatar name={name} url={profile.avatarUrl} size={54} />;
 }
 
 const brl = (value: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
@@ -161,6 +160,7 @@ export function SettingsScreen(props: SettingsScreenProps) {
       style={styles.root}
       contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 12) + 96 }]}
     >
+      {props.profileLoading && !plan && <SkeletonSection rows={2} row="line" />}
       {plan && (
         <Pressable onPress={canOpenPlan ? handlePlanPress : undefined} disabled={!canOpenPlan} accessibilityRole={canOpenPlan ? 'button' : undefined}>
           <Card plan>
@@ -196,7 +196,7 @@ export function SettingsScreen(props: SettingsScreenProps) {
       <Pressable onPress={props.onOpenProfile} disabled={!props.onOpenProfile} accessibilityRole={props.onOpenProfile ? 'button' : undefined}>
         <Card>
           <View style={styles.topRow}>
-            <Avatar profile={props.profile} />
+            <ProfileAvatar profile={props.profile} />
             <View style={styles.flex}>
               <Text style={[styles.profileName, { fontSize: scaled(16) }]} numberOfLines={1}>{name}</Text>
               <Text style={[styles.profileSubtitle, { fontSize: scaled(13) }]} numberOfLines={1}>
@@ -213,7 +213,8 @@ export function SettingsScreen(props: SettingsScreenProps) {
         </Card>
       </Pressable>
 
-      {total && (
+      {props.purchasesLoading && <SkeletonSection rows={3} row="line" />}
+      {total && !props.purchasesLoading && (
         <Pressable onPress={props.onOpenHistory} disabled={!props.onOpenHistory} accessibilityRole={props.onOpenHistory ? 'button' : undefined}>
           <Card>
             <View style={styles.cardHeading}>
@@ -512,8 +513,8 @@ export function SettingsScreen(props: SettingsScreenProps) {
 
 const styles = createThemedStyles(theme => StyleSheet.create({
   root: { flex: 1, backgroundColor: theme.background },
-  content: { gap: 14, paddingHorizontal: 16, paddingTop: 8 },
-  card: { borderRadius: 18, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, padding: 16, gap: 11 },
+  content: { gap: theme.layout.sectionGap, paddingHorizontal: theme.layout.screenPadding, paddingTop: theme.layout.screenTop },
+  card: { borderRadius: theme.layout.cardRadius, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, padding: theme.layout.cardPadding, gap: 12 },
   planCard: { backgroundColor: theme.blueSoft, borderColor: theme.blueLight },
   flex: { flex: 1, minWidth: 0 },
   topRow: { flexDirection: 'row', alignItems: 'center', gap: 11 },
@@ -525,9 +526,6 @@ const styles = createThemedStyles(theme => StyleSheet.create({
   profileSubtitle: { color: theme.subtle, fontFamily: theme.font.regular, fontSize: 13 },
   planActiveBadge: { alignSelf: 'flex-start', marginTop: 2, backgroundColor: theme.successSoft, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
   planActiveText: { color: theme.success, fontFamily: theme.font.bold, fontSize: 11 },
-  avatar: { width: 54, height: 54, borderRadius: 16, backgroundColor: theme.blue, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  avatarImage: { width: 54, height: 54 },
-  avatarLetter: { color: '#FFFFFF', fontFamily: theme.font.bold, fontSize: 23 },
   proButton: { backgroundColor: theme.blue, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 11, paddingVertical: 8, borderRadius: 11 },
   proButtonText: { color: '#FFFFFF', fontFamily: theme.font.bold, fontSize: 12 },
   secondaryBadge: { backgroundColor: theme.surfaceMuted, borderRadius: 10, borderWidth: 1, borderColor: theme.borderStrong, paddingHorizontal: 10, paddingVertical: 7, flexDirection: 'row', gap: 5, alignItems: 'center' },

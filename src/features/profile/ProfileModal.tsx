@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Image, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import { ModalSheet } from '../../ui/ModalSheet';
+import { Avatar } from '../../ui/Avatar';
 import { createThemedStyles, theme } from '../../ui/theme';
 import { loadProfile, saveProfile, type Profile } from './repository';
 import { getErrorMessage } from '../../ui/error';
@@ -61,10 +62,6 @@ function ProfileDialog({ userId, email, onClose }: { userId: string; email: stri
     }
   };
 
-  const avatar = profile.avatar_url ?? '';
-  const isImageAvatar = avatar.startsWith('http') || avatar.startsWith('data:');
-  const emojiAvatar = avatar.startsWith('emoji:') ? avatar.replace('emoji:', '') : '';
-  const fallbackInitial = (profile.display_name || email || 'C').trim().charAt(0).toUpperCase();
 
   const footer = (
     <View style={styles.footerRow}>
@@ -80,13 +77,7 @@ function ProfileDialog({ userId, email, onClose }: { userId: string; email: stri
   return (
     <ModalSheet visible title="Meu perfil" subtitle={email} hideCloseButton centerTitle onClose={onClose} footer={footer}>
       <View style={styles.avatarSection}>
-        <View style={styles.avatarCircle}>
-          {isImageAvatar ? (
-            <Image source={{ uri: avatar }} style={styles.avatarImage} />
-          ) : (
-            <Text style={styles.avatarText}>{emojiAvatar || fallbackInitial}</Text>
-          )}
-        </View>
+        <Avatar name={profile.display_name || email || 'Caneto'} url={profile.avatar_url} size={72} />
         <View style={styles.avatarActions}>
           <Pressable style={styles.avatarBtn} onPress={() => void pickPhoto()} disabled={busy}>
             <Ionicons name="image-outline" size={16} color={theme.ink} />
@@ -100,7 +91,7 @@ function ProfileDialog({ userId, email, onClose }: { userId: string; email: stri
         {pickingEmoji && (
           <View style={styles.emojiStrip}>
             {EMOJIS.map(emoji => {
-              const selected = emojiAvatar === emoji;
+              const selected = (profile.avatar_url ?? '').replace(/^emoji:/, '') === emoji;
               return (
                 <Pressable
                   key={emoji}
@@ -180,9 +171,6 @@ function ProfileDialog({ userId, email, onClose }: { userId: string; email: stri
 
 const styles = createThemedStyles(theme => StyleSheet.create({
   avatarSection: { alignItems: 'center', gap: 10, marginBottom: 14 },
-  avatarCircle: { width: 72, height: 72, borderRadius: 22, backgroundColor: theme.blue, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderWidth: 2, borderColor: theme.borderStrong },
-  avatarImage: { width: '100%', height: '100%' },
-  avatarText: { color: '#FFFFFF', fontFamily: theme.font.bold, fontSize: 30 },
   avatarActions: { flexDirection: 'row', gap: 8 },
   avatarBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 14, minHeight: 36, borderRadius: 10, backgroundColor: theme.surfaceMuted, borderWidth: 1, borderColor: theme.borderStrong },
   avatarBtnActive: { backgroundColor: theme.blue, borderColor: theme.blue },

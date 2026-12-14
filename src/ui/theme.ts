@@ -65,6 +65,19 @@ const fixedTokens = {
   radius: { xs: 4, sm: 6, md: 8, lg: 12, xl: 15, xxl: 20, xxxl: 24 },
   spacing: { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24 },
   touchTarget: 48,
+  /** Medidas padrão de layout usadas por todas as telas principais. */
+  layout: {
+    screenPadding: 16,
+    screenTop: 12,
+    sectionGap: 12,
+    cardRadius: 16,
+    cardPadding: 16,
+    rowRadius: 12,
+    rowPadding: 12,
+    searchHeight: 48,
+    searchRadius: 14,
+    avatar: 44,
+  },
   dialog: { horizontalMargin: 12, maxWidth: 512, backdrop: 'rgba(2, 6, 23, 0.80)' },
 } as const;
 

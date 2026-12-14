@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
   Alert,
-  Image,
   Modal,
   Pressable,
   ScrollView,
@@ -16,6 +15,7 @@ import type { SocialFriend } from './SocialScreen';
 import { supabase } from '../../supabase';
 import { CanetoIcon } from '../../ui/CanetoIcon';
 import { createThemedStyles, theme } from '../../ui/theme';
+import { Avatar } from '../../ui/Avatar';
 
 interface FriendDetailsModalProps {
   visible: boolean;
@@ -47,6 +47,7 @@ export function FriendDetailsModal({
     }
     let active = true;
     const cleanUsername = friend.username.toLowerCase().replace(/^@/, '');
+    const friendUserId = friend.userId;
     void supabase
       .from('list_shares')
       .select('list_id,sender_id,recipient_id,recipient_username,status')
@@ -56,8 +57,7 @@ export function FriendDetailsModal({
         const matched = data
           .filter(
             row =>
-              row.sender_id === friend.id ||
-              row.recipient_id === friend.id ||
+              (!!friendUserId && (row.sender_id === friendUserId || row.recipient_id === friendUserId)) ||
               (cleanUsername && String(row.recipient_username || '').toLowerCase().replace(/^@/, '') === cleanUsername),
           )
           .map(row => String(row.list_id));
@@ -72,10 +72,10 @@ export function FriendDetailsModal({
 
   const sharedLists = allLists.filter(
     l =>
-      l.ownerId === friend.id ||
+      (!!friend.userId && l.ownerId === friend.userId) ||
       sharedListIds.includes(l.id) ||
       (l as any).sharedWith?.includes(friend.username) ||
-      (l as any).sharedWith?.includes(friend.id),
+      (!!friend.userId && (l as any).sharedWith?.includes(friend.userId)),
   );
 
   const unsharedLists = allLists.filter(
@@ -111,17 +111,13 @@ export function FriendDetailsModal({
     try {
       await onShareListWithFriend(listId, friend);
       setSharedListIds(prev => (prev.includes(listId) ? prev : [...prev, listId]));
-      Alert.alert('Sucesso', 'Lista compartilhada com sucesso!');
-    } catch {
-      Alert.alert('Erro', 'Não foi possível compartilhar a lista.');
+      Alert.alert('Convite enviado', `${friend.name} vai receber o convite para a lista.`);
+    } catch (error) {
+      Alert.alert('Não foi possível compartilhar', getErrorMessage(error));
     } finally {
       setBusyListId(null);
     }
   };
-
-  const avatar = friend.avatarUrl;
-  const isEmoji = avatar?.startsWith('emoji:');
-  const isHttp = avatar?.startsWith('http') || avatar?.startsWith('data:');
 
   return (
     <Modal
@@ -136,22 +132,13 @@ export function FriendDetailsModal({
           {/* Header */}
           <View style={styles.header}>
             <View style={styles.profileRow}>
-              <View style={styles.avatar}>
-                {isHttp && avatar ? (
-                  <Image source={{ uri: avatar }} style={styles.avatarImage} />
-                ) : (
-                  <Text style={styles.avatarEmoji}>
-                    {isEmoji && avatar ? avatar.replace('emoji:', '') : friend.name.charAt(0).toUpperCase()}
-                  </Text>
-                )}
-                {friend.online && <View style={styles.onlineBadge} />}
-              </View>
+              <Avatar name={friend.name} url={friend.avatarUrl} online={friend.online} size={56} />
 
               <View style={styles.profileInfo}>
                 <Text style={styles.name} numberOfLines={1}>
                   {friend.name}
                 </Text>
-                <Text style={styles.username}>@{friend.username}</Text>
+                {!!friend.username && <Text style={styles.username} numberOfLines={1}>@{friend.username}</Text>}
                 <View style={styles.statusBadge}>
                   <Text style={styles.statusText}>
                     {friend.online ? 'Online agora' : 'Amigo no Caneto'}
@@ -316,38 +303,9 @@ const styles = createThemedStyles(theme =>
       gap: 12,
       flex: 1,
     },
-    avatar: {
-      width: 52,
-      height: 52,
-      borderRadius: 18,
-      backgroundColor: theme.blueSoft,
-      alignItems: 'center',
-      justifyContent: 'center',
-      position: 'relative',
-    },
-    avatarImage: {
-      width: 52,
-      height: 52,
-      borderRadius: 18,
-    },
-    avatarEmoji: {
-      fontSize: 24,
-      color: theme.blueText,
-      fontFamily: theme.font.bold,
-    },
-    onlineBadge: {
-      position: 'absolute',
-      bottom: -1,
-      right: -1,
-      width: 14,
-      height: 14,
-      borderRadius: 7,
-      backgroundColor: '#10B981',
-      borderWidth: 2,
-      borderColor: theme.surface,
-    },
     profileInfo: {
       flex: 1,
+      minWidth: 0,
     },
     name: {
       color: theme.ink,

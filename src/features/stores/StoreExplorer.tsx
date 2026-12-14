@@ -8,6 +8,7 @@ import { ConfirmModal } from '../../ui/ConfirmModal';
 import { AppButton } from '../../ui/primitives';
 import { createThemedStyles, theme } from '../../ui/theme';
 import { CanetoIcon } from '../../ui/CanetoIcon';
+import { SkeletonGroup, SkeletonStoreCard } from '../../ui/Skeleton';
 import { categoryFor } from '../../core/categories';
 import { getErrorMessage } from '../../ui/error';
 import { normalizeStoreText, type Coordinates, type Store, type StoreCategory, type StorePrice } from './model';
@@ -212,9 +213,9 @@ export function StoreExplorer({ onSelectStore, onAddProduct, availableLists, onI
     {mode === 'explore' && !!device.message && <Text style={styles.noticeText}>{device.message}</Text>}
     {mode === 'explore' && searchControl}
     {mode === 'explore' && <View style={styles.resultsHeading}><Ionicons name="storefront-outline" size={18} color={theme.blueLight} /><Text style={styles.resultsTitle}>{query || !activeCoordinates ? 'Locais encontrados' : 'Locais próximos encontrados'} ({featured.length})</Text>{loading && <ActivityIndicator size="small" color={theme.blueLight} />}</View>}
-    {mode !== 'explore' && loading && stores.length === 0 && <ActivityIndicator style={styles.loader} color={theme.blueLight} />}
     {!!error && <View style={styles.notice}><Text style={styles.noticeText}>{error}</Text><Pressable onPress={() => setRetry(value => value + 1)}><Text style={styles.retry}>Tentar novamente</Text></Pressable></View>}
     <ScrollView style={mode === 'picker' ? styles.pickerScroll : undefined} contentContainerStyle={mode === 'picker' ? styles.pickerResults : [styles.results, { paddingBottom: Math.max(insets.bottom, 12) + 150 }]} keyboardShouldPersistTaps="handled" nestedScrollEnabled>
+      {loading && !featured.length && <SkeletonGroup count={mode === 'picker' ? 3 : 4}>{index => <SkeletonStoreCard key={index} />}</SkeletonGroup>}
       {!loading && !featured.length && !error && <View style={styles.empty}><View style={styles.emptyIcon}><Ionicons name="storefront-outline" size={28} color={theme.blueText} /></View><Text style={styles.emptyTitle}>{query ? `Nenhum local com produtos salvos para “${query}”` : 'Nenhum local com produtos salvos'}</Text><Text style={styles.emptyDescription}>Aqui aparecem apenas lojas com produtos e preços cadastrados. Escaneie uma compra para iniciar o catálogo.</Text></View>}
       {featured.map(store => <StoreCard key={store.id} store={store} selected={store.id === selectedStoreId} onPress={() => setSelected(store)} picker={mode === 'picker'} />)}
     </ScrollView>
@@ -369,7 +370,7 @@ function StoreDetailsDialog({ store, localItems, onClose, onSelect, onAddProduct
       {current.weekdayText?.map(day => <Text key={day} style={styles.hours}>{day}</Text>)}</View>
     </>}
     {!!message && <Text style={styles.error}>{message}</Text>}
-    {loading && <ActivityIndicator color={theme.blueText} />}
+    {loading && <SkeletonGroup count={3}>{index => <SkeletonStoreCard key={index} />}</SkeletonGroup>}
     {section === 'catalog' && <>{productCount > 0 && <View style={styles.catalogSummary}><Ionicons name="bag-handle-outline" size={20} color={theme.ink} /><Text style={styles.catalogSummaryText}>{productCount} {productCount === 1 ? 'produto cadastrado' : 'produtos cadastrados'}</Text></View>}{!loading && productCount === 0 && <View style={styles.catalogEmpty}><Ionicons name="pricetags-outline" size={30} color={theme.muted} /><Text style={styles.emptyTitle}>Nenhum produto cadastrado</Text><Text style={styles.emptyDescription}>Os produtos salvos neste local aparecerão aqui.</Text></View>}{uniqueLocalItems.map(item => {
       const product: CatalogProductInput = { name: item.name, categoryId: item.category_id, price: item.price ?? undefined, unit: item.unit, photoUrl: item.photo_url ?? undefined, ean: item.ean ?? undefined };
       const marked = isInDraft(item.name);
@@ -575,15 +576,15 @@ const styles = createThemedStyles(theme => StyleSheet.create({
   pickerResults: { paddingHorizontal: 4, paddingTop: 4, paddingBottom: 8, gap: 8 },
   floating: { position: 'absolute', alignSelf: 'center', zIndex: 20 },
   createStore: { borderRadius: theme.radius.xxl, paddingHorizontal: 20, elevation: 6 },
-  searchBox: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 16, marginTop: 10, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surfaceMuted, borderRadius: 15, minHeight: 46, paddingHorizontal: 13 },
+  searchBox: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: theme.layout.screenPadding, marginTop: theme.layout.screenTop, borderWidth: 1, borderColor: theme.borderStrong, backgroundColor: theme.surfaceMuted, borderRadius: theme.layout.searchRadius, minHeight: theme.layout.searchHeight, paddingHorizontal: 14 },
   searchBoxPicker: { marginHorizontal: 4, marginTop: 8, marginBottom: 2 },
   searchInput: { flex: 1, color: theme.ink, fontFamily: theme.font.semibold, fontSize: 15, paddingVertical: 8 },
   categories: { gap: 8, paddingHorizontal: 16, paddingVertical: 12 }, chip: { borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surfaceMuted, borderRadius: 13, paddingHorizontal: 14, minHeight: 38, justifyContent: 'center', alignItems: 'center', flexDirection: 'row', gap: 7 }, chipActive: { borderColor: theme.blue, backgroundColor: theme.blue }, chipText: { fontFamily: theme.font.bold, color: theme.ink, fontSize: 13 }, chipTextActive: { color: 'white' },
   resultsHeading: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8, paddingTop: 10, paddingBottom: 8 }, resultsTitle: { color: theme.ink, fontFamily: theme.font.bold, fontSize: 14 },
-  results: { paddingHorizontal: 16, paddingBottom: 112, gap: 10 }, loader: { marginVertical: 8 }, pickerFooter: { backgroundColor: theme.surfaceMuted, borderTopWidth: 1, borderTopColor: theme.border, paddingBottom: 12 },
+  results: { paddingHorizontal: theme.layout.screenPadding, paddingBottom: 112, gap: theme.layout.sectionGap }, loader: { marginVertical: 8 }, pickerFooter: { backgroundColor: theme.surfaceMuted, borderTopWidth: 1, borderTopColor: theme.border, paddingBottom: 12 },
   notice: { marginHorizontal: 16, marginBottom: 10, padding: 12, borderRadius: 12, backgroundColor: theme.dangerSoft }, noticeText: { fontFamily: theme.font.regular, color: theme.danger }, retry: { fontFamily: theme.font.semibold, color: theme.blueLight, marginTop: 7 },
-  empty: { alignItems: 'center', padding: 28, gap: 10, borderWidth: 1, borderColor: theme.border, borderRadius: 16, backgroundColor: theme.surface }, emptyIcon: { width: 56, height: 56, borderRadius: 16, backgroundColor: theme.blueSoft, alignItems: 'center', justifyContent: 'center' }, emptyTitle: { fontFamily: theme.font.bold, color: theme.ink, fontSize: 16, textAlign: 'center' }, emptyDescription: { textAlign: 'center', fontFamily: theme.font.regular, color: theme.muted, fontSize: 14, lineHeight: 21 },
-  card: { padding: 13, borderRadius: 16, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface, gap: 8 },
+  empty: { alignItems: 'center', padding: 28, gap: 10, borderWidth: 1, borderColor: theme.border, borderRadius: theme.layout.cardRadius, backgroundColor: theme.surface }, emptyIcon: { width: 56, height: 56, borderRadius: 16, backgroundColor: theme.blueSoft, alignItems: 'center', justifyContent: 'center' }, emptyTitle: { fontFamily: theme.font.bold, color: theme.ink, fontSize: 16, textAlign: 'center' }, emptyDescription: { textAlign: 'center', fontFamily: theme.font.regular, color: theme.muted, fontSize: 14, lineHeight: 21 },
+  card: { padding: 14, borderRadius: theme.layout.cardRadius, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface, gap: 8 },
   cardCompact: { padding: 11, borderRadius: 14, gap: 6 },
   cardSelected: { borderColor: theme.blue, backgroundColor: theme.blueSoft }, cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   thumbnail: { width: 48, height: 48, borderRadius: 14 }, thumbnailFallback: { width: 48, height: 48, borderRadius: 14, backgroundColor: theme.blue, alignItems: 'center', justifyContent: 'center' },

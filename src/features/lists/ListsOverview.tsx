@@ -8,6 +8,7 @@ import { ModalSheet } from '../../ui/ModalSheet';
 import { ConfirmModal } from '../../ui/ConfirmModal';
 import { AppButton, AppText, IconButton, SurfaceCard } from '../../ui/primitives';
 import { createThemedStyles, theme } from '../../ui/theme';
+import { SkeletonGroup, SkeletonListCard } from '../../ui/Skeleton';
 import { listMetrics, selectVisibleLists, type ListsSortBy, type ListsSubTab } from './selectors';
 import { CreateListModal } from './CreateListModal';
 import { getErrorMessage } from '../../ui/error';
@@ -17,6 +18,8 @@ type MaybePromise = void | Promise<void>;
 
 export interface ListsOverviewProps {
   lists: readonly ShoppingList[];
+  /** Primeiro carregamento ainda em andamento: mostra skeleton no lugar do estado vazio. */
+  loading?: boolean;
   activeListId?: string;
   ownerNameById?: Readonly<Record<string, string>>;
   onSelectList: (list: ShoppingList) => MaybePromise;
@@ -81,7 +84,7 @@ export function ListsOverview(props: ListsOverviewProps) {
           <IconButton label="Filtrar listas" onPress={() => setFilterOpen(true)} icon={<Ionicons name="options-outline" size={20} color={sortBy === 'recent' ? theme.ink : theme.blue} />} />
         </View>
       </View>}
-      ListEmptyComponent={<EmptyState tab={tab} search={search} filtered={sortBy !== 'recent'} onClearSearch={() => setSearch('')} onClearSort={() => setSortBy('recent')} />}
+      ListEmptyComponent={props.loading ? <SkeletonGroup count={4}>{index => <SkeletonListCard key={index} />}</SkeletonGroup> : <EmptyState tab={tab} search={search} filtered={sortBy !== 'recent'} onClearSearch={() => setSearch('')} onClearSort={() => setSortBy('recent')} />}
       renderItem={({ item }) => <ListCard list={item} ownerName={props.ownerNameById?.[item.ownerId]} active={item.id === props.activeListId} onPress={() => void execute(() => props.onSelectList(item))} onOptions={() => setActionList(item)} />}
     />
     <View style={[styles.floating, { bottom: Math.max(insets.bottom, 12) + 76 }]} pointerEvents="box-none">
@@ -173,16 +176,16 @@ function ActionRows({ list, onClose, props, execute, confirmDelete }: { list: Sh
 
 const styles = createThemedStyles(theme => StyleSheet.create({
   root: { flex: 1, backgroundColor: theme.background },
-  listContent: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 112 },
-  top: { paddingBottom: 13, paddingTop: 8, gap: 12, backgroundColor: theme.background, borderRadius: 16 },
+  listContent: { paddingHorizontal: theme.layout.screenPadding, paddingTop: theme.layout.screenTop - 8, paddingBottom: 112 },
+  top: { paddingBottom: theme.layout.sectionGap, paddingTop: 8, gap: theme.layout.sectionGap, backgroundColor: theme.background, borderRadius: 16 },
   tabBar: { flexDirection: 'row', alignSelf: 'center', backgroundColor: theme.surfaceMuted, borderWidth: 1, borderColor: theme.border, borderRadius: 14, padding: 4, gap: 4 },
   tab: { minHeight: theme.touchTarget, paddingHorizontal: 13, borderRadius: 11, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 5 },
   tabActive: { backgroundColor: theme.blue },
   tabText: { fontFamily: theme.font.semibold, color: theme.muted, fontSize: 15 }, tabTextActive: { color: '#FFFFFF' }, tabCount: { color: theme.muted, fontFamily: theme.font.bold, fontSize: 14, paddingHorizontal: 6, borderRadius: 20, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.20)' },
-  searchBar: { minHeight: 48, backgroundColor: theme.surfaceMuted, borderWidth: 1, borderColor: theme.borderStrong, borderRadius: 16, flexDirection: 'row', alignItems: 'center', paddingLeft: 12, paddingRight: 1 },
+  searchBar: { minHeight: theme.layout.searchHeight, backgroundColor: theme.surfaceMuted, borderWidth: 1, borderColor: theme.borderStrong, borderRadius: theme.layout.searchRadius, flexDirection: 'row', alignItems: 'center', paddingLeft: 12, paddingRight: 1 },
   searchInput: { flex: 1, minWidth: 0, color: theme.ink, fontFamily: theme.font.semibold, fontSize: 16, paddingHorizontal: 10, paddingVertical: 9 },
-  card: { borderRadius: 18, marginBottom: 12, padding: 16, elevation: 1, shadowColor: theme.ink, shadowOpacity: 0.05, shadowRadius: 4, shadowOffset: { width: 0, height: 2 } }, completedCard: { backgroundColor: theme.surfaceMuted, borderColor: theme.border }, activeCard: { borderColor: theme.blue },
-  cardTop: { flexDirection: 'row', alignItems: 'flex-start' }, cardMain: { flex: 1, flexDirection: 'row', minHeight: 62 }, cardIcon: { width: 40, height: 40, borderRadius: 15, backgroundColor: theme.surfaceMuted, alignItems: 'center', justifyContent: 'center', marginRight: 12 }, cardHeading: { flex: 1, minWidth: 0 }, cardTitle: { color: theme.ink, fontFamily: theme.font.bold, fontSize: 16 },
+  card: { borderRadius: theme.layout.cardRadius, marginBottom: theme.layout.sectionGap, padding: theme.layout.cardPadding, elevation: 1, shadowColor: theme.ink, shadowOpacity: 0.05, shadowRadius: 4, shadowOffset: { width: 0, height: 2 } }, completedCard: { backgroundColor: theme.surfaceMuted, borderColor: theme.border }, activeCard: { borderColor: theme.blue },
+  cardTop: { flexDirection: 'row', alignItems: 'flex-start' }, cardMain: { flex: 1, flexDirection: 'row', minHeight: 62 }, cardIcon: { width: 44, height: 44, borderRadius: 12, backgroundColor: theme.surfaceMuted, alignItems: 'center', justifyContent: 'center', marginRight: 12 }, cardHeading: { flex: 1, minWidth: 0 }, cardTitle: { color: theme.ink, fontFamily: theme.font.bold, fontSize: 16 },
   metadata: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 2 }, metadataText: { flex: 1, color: theme.subtle, fontFamily: theme.font.semibold, fontSize: 14 }, storeText: { color: theme.blueLight }, date: { color: theme.subtle },
   metrics: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 12 }, metricText: { color: theme.muted, fontFamily: theme.font.semibold, fontSize: 14 }, percent: { color: theme.ink, fontFamily: theme.font.bold, fontSize: 14 },
   progressTrack: { height: 7, borderRadius: 4, backgroundColor: theme.border, marginTop: 6, overflow: 'hidden' }, progressFill: { height: '100%', borderRadius: 4, backgroundColor: theme.blue },

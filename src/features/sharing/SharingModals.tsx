@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Modal, Pressable, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, Modal, Pressable, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Ionicons } from '@expo/vector-icons';
 import { ModalSheet } from '../../ui/ModalSheet';
 import { createThemedStyles, theme } from '../../ui/theme';
+import { SkeletonBlock } from '../../ui/Skeleton';
 import type { List } from '../../data';
 import { ensureShareCode, loadAccessRequests, respondAccessRequest, type AccessRequest } from './repository';
 import { getErrorMessage } from '../../ui/error';
@@ -207,7 +208,7 @@ function ShareListDialog({ list, onClose, onChanged }: { list: List; onClose: ()
               <Image source={{ uri: qrImageUrl }} style={styles.qrImage} resizeMode="contain" />
             </View>
           ) : (
-            <ActivityIndicator size="large" color={theme.blueLight} />
+            <SkeletonBlock width={196} height={196} radius={14} />
           )}
           <Text style={styles.qrCaption}>Código: <Text style={styles.qrCodeInline}>{code || '...'}</Text></Text>
         </View>
