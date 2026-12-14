@@ -16,6 +16,7 @@ import { useKeepScreenAwake } from '../../core/device/keepAwake';
 import { triggerHaptic } from '../../core/device/haptics';
 import { playSound } from '../../core/device/sounds';
 import type { CheckboxStyle } from '../../core/checkboxStyles';
+import { paymentMethodLabel } from '../../core/format';
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
@@ -217,7 +218,29 @@ export function ShoppingListScreen({
     return entries.flatMap(([id, items]): Row[] => [{ kind: 'category', id, items }, ...(collapsedCategories[id] ? [] : items.map(item => ({ kind: 'item' as const, item }))) ]);
   })() : pending.map(item => ({ kind: 'item' as const, item }));
 
-  const rows: Row[] = pendingRows;
+  // Em listas somente leitura (finalizadas ou de visualizador) não há rodapé de
+  // carrinho, então os itens comprados entram na própria lista.
+  const rows: Row[] = readOnly && purchased.length > 0
+    ? [...pendingRows, { kind: 'cart', count: purchased.length }, ...(cartExpanded ? purchased.map(item => ({ kind: 'item' as const, item })) : [])]
+    : pendingRows;
+  const allInCart = !search.trim() && list.items.length > 0 && pending.length === 0;
+
+  const confirmClearPurchased = () => {
+    if (!onClearPurchased || !purchased.length) return;
+    Alert.alert(
+      'Limpar comprados',
+      `Mover ${purchased.length} ${purchased.length === 1 ? 'item comprado' : 'itens comprados'} para a lixeira? Você pode restaurar depois.`,
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        { text: 'Limpar', style: 'destructive', onPress: () => { void Promise.resolve(onClearPurchased()).catch(error => Alert.alert('Não foi possível limpar', getErrorMessage(error))); } },
+      ],
+    );
+  };
+
+  const runUncheckAll = () => {
+    if (!onUncheckAll) return;
+    void Promise.resolve(onUncheckAll()).catch(error => Alert.alert('Não foi possível desmarcar', getErrorMessage(error)));
+  };
   const estimatedTotal = list.items.reduce((sum, item) => sum + (item.price ?? 0) * item.quantity, 0);
   const referenceTotal = list.detectedItemsTotal ?? estimatedTotal;
   const pendingReceipt = list.isCompleted && (list.pendingReceipt || (!list.receiptPhotoUrl && !list.receiptQrCode && !list.receiptKey));
@@ -273,12 +296,12 @@ export function ShoppingListScreen({
     <FlatList
       data={rows}
       keyExtractor={row => row.kind === 'cart' ? 'cart-heading' : row.kind === 'category' ? `category-${row.id}` : row.item.id}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[styles.content, readOnly && { paddingBottom: Math.max(insets.bottom, 12) + 24 }]}
       refreshing={refreshing}
       onRefresh={async () => { setRefreshing(true); try { await onRefresh(); } catch (error) { Alert.alert('Não foi possível atualizar', getErrorMessage(error)); } finally { setRefreshing(false); } }}
       keyboardShouldPersistTaps="handled"
       ListHeaderComponent={<>
-        {list.items.length > 0 && !list.isCompleted && <View style={styles.search}><Ionicons name="search-outline" size={18} color={theme.muted} /><TextInput value={search} onChangeText={setSearch} placeholder="Filtrar itens na lista..." placeholderTextColor={theme.muted} style={styles.searchInput} accessibilityLabel="Filtrar itens na lista" />{!!search && <Pressable onPress={() => setSearch('')} accessibilityLabel="Limpar filtro"><Ionicons name="close" size={18} color={theme.muted} /></Pressable>}</View>}
+        {list.items.length > 0 && !list.isCompleted && <View style={styles.search}><Ionicons name="search-outline" size={18} color={theme.muted} /><TextInput value={search} onChangeText={setSearch} placeholder="Filtrar itens na lista..." placeholderTextColor={theme.muted} style={styles.searchInput} accessibilityLabel="Filtrar itens na lista" />{!!search && <Pressable onPress={() => setSearch('')} accessibilityRole="button" accessibilityLabel="Limpar filtro" hitSlop={12}><Ionicons name="close" size={18} color={theme.muted} /></Pressable>}</View>}
         {list.isCompleted && <View style={styles.completed}>
           <View style={styles.completedTitleRow}>
             <View style={styles.completedHeaderLeft}>
@@ -316,7 +339,7 @@ export function ShoppingListScreen({
             </View>
             <View style={styles.completedStatTile}>
               <AppText style={styles.completedStatLabel}>Pagamento</AppText>
-              <AppText style={styles.completedMetric} numberOfLines={1}>{list.paymentMethod ? list.paymentMethod.charAt(0).toUpperCase() + list.paymentMethod.slice(1) : 'Não inf.'}</AppText>
+              <AppText style={styles.completedMetric} numberOfLines={1}>{paymentMethodLabel(list.paymentMethod, 'Não inf.')}</AppText>
             </View>
             <View style={[styles.completedStatTile, styles.completedTotalTile]}>
               <AppText style={styles.completedStatLabel}>Total pago</AppText>
@@ -329,16 +352,53 @@ export function ShoppingListScreen({
           <Pressable accessibilityRole="button" accessibilityState={{ expanded: receiptExpanded }} accessibilityLabel="Nota fiscal" onPress={() => setReceiptExpanded(value => !value)} style={styles.receiptHeader}><View style={styles.receiptTitleRow}><Ionicons name="receipt-outline" size={18} color={theme.blueLight} /><AppText style={styles.receiptTitle}>Nota fiscal</AppText></View><AppText tone="caption">{list.completedAt ? new Date(list.completedAt).toLocaleDateString('pt-BR') : 'Ver comprovante'}</AppText><Ionicons name={receiptExpanded ? 'chevron-up' : 'chevron-down'} size={18} color={theme.muted} /></Pressable>
           {receiptExpanded && <View style={styles.receiptBody}>{!!list.receiptPhotoUrl && <Image source={{ uri: list.receiptPhotoUrl }} style={styles.receiptImage} resizeMode="contain" accessibilityLabel="Foto da nota fiscal" />}{!!list.receiptQrCode && <AppText tone="caption" selectable>QR da nota: {list.receiptQrCode}</AppText>}</View>}
         </View>}
+        {!list.isCompleted && (list.items.length > 0 || (!readOnly && (!!onOpenBatchImport || (trashCount ?? 0) > 0))) && (
+          <View style={styles.marketBar}>
+            <View style={styles.marketBarCounts}>
+              {list.items.length > 0 && <Text style={styles.marketCountText}>
+                <Text style={styles.boldText}>{list.items.length - list.items.filter(item => item.checked).length}</Text> pendentes · <Text style={styles.boldText}>{list.items.filter(item => item.checked).length}</Text> no carrinho
+              </Text>}
+            </View>
+            {!readOnly && (
+              <View style={styles.marketBarActions}>
+                {!!onOpenBatchImport && (
+                  <Pressable style={styles.marketPill} onPress={onOpenBatchImport} accessibilityRole="button" accessibilityLabel="Colar lista de itens" hitSlop={6}>
+                    <Ionicons name="clipboard-outline" size={13} color={theme.blueLight} />
+                    <Text style={styles.marketPillText}>Colar</Text>
+                  </Pressable>
+                )}
+                {purchased.length > 0 && !search && !!onUncheckAll && (
+                  <Pressable style={styles.marketPill} onPress={runUncheckAll} accessibilityRole="button" accessibilityLabel="Desmarcar todos os itens" hitSlop={6}>
+                    <Ionicons name="refresh-outline" size={13} color={theme.blueLight} />
+                    <Text style={styles.marketPillText}>Desmarcar</Text>
+                  </Pressable>
+                )}
+                {purchased.length > 0 && !search && !!onClearPurchased && (
+                  <Pressable style={[styles.marketPill, styles.marketPillDanger]} onPress={confirmClearPurchased} accessibilityRole="button" accessibilityLabel="Mover itens comprados para a lixeira" hitSlop={6}>
+                    <Ionicons name="trash-outline" size={13} color={theme.danger} />
+                    <Text style={[styles.marketPillText, styles.marketPillDangerText]}>Limpar</Text>
+                  </Pressable>
+                )}
+                {!!onOpenTrash && (trashCount ?? 0) > 0 && (
+                  <Pressable style={styles.marketPill} onPress={onOpenTrash} accessibilityRole="button" accessibilityLabel={`Abrir lixeira com ${trashCount} itens`} hitSlop={6}>
+                    <Ionicons name="archive-outline" size={13} color={theme.blueLight} />
+                    <Text style={styles.marketPillText}>{trashCount}</Text>
+                  </Pressable>
+                )}
+              </View>
+            )}
+          </View>
+        )}
       </>}
-      ListEmptyComponent={list.isCompleted && purchased.length > 0 ? undefined : <View style={styles.empty}>
+      ListEmptyComponent={<View style={styles.empty}>
         <View style={styles.emptyIcon}>
-          <CanetoIcon name="cart" size={26} color={theme.blue} />
+          <CanetoIcon name="cart" size={26} color={theme.blueText} />
         </View>
         <AppText style={styles.emptyTitle}>
-          {list.items.length ? 'Nenhum item encontrado' : list.isCompleted ? 'Nenhum item nesta lista finalizada' : 'Sua lista está vazia'}
+          {allInCart ? 'Tudo no carrinho!' : list.items.length ? 'Nenhum item encontrado' : list.isCompleted ? 'Nenhum item nesta lista finalizada' : 'Sua lista está vazia'}
         </AppText>
         <AppText style={styles.emptyDescription}>
-          {list.items.length ? 'Tente outro termo de busca.' : list.isCompleted ? 'Esta compra foi arquivada sem itens.' : 'Digite itens no rodapé, use o microfone ou clique nas sugestões:'}
+          {allInCart ? (readOnly ? 'Todos os itens desta lista foram comprados.' : 'Todos os itens foram marcados. Finalize a compra quando terminar.') : list.items.length ? 'Tente outro termo de busca.' : list.isCompleted ? 'Esta compra foi arquivada sem itens.' : 'Digite itens no rodapé, use o microfone ou toque nas sugestões:'}
         </AppText>
         {!readOnly && !list.items.length && (
           <View style={styles.suggestions}>
@@ -380,9 +440,9 @@ export function ShoppingListScreen({
             void triggerHaptic('light', vibrationEnabled);
           }).catch(() => undefined);
         }} accessibilityRole="button" accessibilityLabel={`Adicionar ${product.name}`}>
-          {product.image ? <Image source={{ uri: product.image }} style={styles.predictionImage} /> : <View style={styles.predictionImageFallback}><CanetoIcon name={product.categoryId} size={20} color={theme.blue} /></View>}
+          {product.image ? <Image source={{ uri: product.image }} style={styles.predictionImage} /> : <View style={styles.predictionImageFallback}><CanetoIcon name={product.categoryId} size={20} color={theme.blueText} /></View>}
           <View style={styles.flex}><Text style={styles.predictionName} numberOfLines={1}>{product.name}</Text><Text style={styles.predictionBrand} numberOfLines={1}>{product.brand || 'Open Food Facts'}</Text></View>
-          <Ionicons name="add-circle" size={22} color={theme.blue} />
+          <Ionicons name="add-circle" size={22} color={theme.blueText} />
         </Pressable>)}
       </ScrollView>
     </View>}
@@ -527,6 +587,10 @@ export function ShoppingListScreen({
                 Alert.alert('Voz indisponível', 'O reconhecimento de voz não está disponível neste dispositivo.');
               } else if (payload.type === 'error') {
                 setRecordingAudio(false);
+                const reason = (payload as { error?: string }).error ?? '';
+                if (reason !== 'no-speech' && reason !== 'aborted') {
+                  Alert.alert('Não foi possível ouvir', 'O reconhecimento de voz falhou neste aparelho. Digite o item no campo de texto.');
+                }
               }
             } catch {
               setRecordingAudio(false);
@@ -630,7 +694,7 @@ function ItemCard({
     {showCategoryBadge && <View style={[styles.categoryBadge, { backgroundColor: category.background }]}><CanetoIcon name={item.categoryId} size={12} color={category.color} /><AppText style={[styles.categoryBadgeText, { color: category.color }]}>{category.name}</AppText></View>}
     {!!item.notes && <AppText style={styles.notes} numberOfLines={1}>{item.notes}</AppText>}
     <View style={styles.itemBottom}><View style={styles.quantityRow}><AppText style={styles.quantity}>{item.quantity} {item.unit}{item.price != null ? ` × ${currency(item.price)}` : ''}</AppText>{!!item.labelPhotoUrl && <Pressable accessibilityRole="button" accessibilityLabel={`Ver etiqueta de ${item.name}`} onPress={event => { event.stopPropagation(); setLabelOpen(true); }}><Image source={{ uri: item.labelPhotoUrl }} style={styles.labelThumbnail} /></Pressable>}</View><AppText style={total == null ? styles.noPrice : styles.price}>{total == null ? 'Sem preço' : currency(total)}</AppText></View>
-    {!!item.labelPhotoUrl && <Modal visible={labelOpen} transparent animationType="fade" onRequestClose={() => setLabelOpen(false)} statusBarTranslucent><Pressable style={styles.photoOverlay} onPress={() => setLabelOpen(false)} accessibilityRole="button" accessibilityLabel="Fechar foto da etiqueta"><Image source={{ uri: item.labelPhotoUrl }} style={styles.labelPreview} resizeMode="contain" accessibilityLabel={`Etiqueta de ${item.name}`} /><Ionicons name="close-circle" size={32} color={theme.surface} /></Pressable></Modal>}
+    {!!item.labelPhotoUrl && <Modal visible={labelOpen} transparent animationType="fade" onRequestClose={() => setLabelOpen(false)} statusBarTranslucent><Pressable style={styles.photoOverlay} onPress={() => setLabelOpen(false)} accessibilityRole="button" accessibilityLabel="Fechar foto da etiqueta"><Image source={{ uri: item.labelPhotoUrl }} style={styles.labelPreview} resizeMode="contain" accessibilityLabel={`Etiqueta de ${item.name}`} /><Ionicons name="close-circle" size={32} color="#FFFFFF" /></Pressable></Modal>}
   </Pressable>;
 }
 
@@ -645,7 +709,7 @@ const styles = createThemedStyles(theme => StyleSheet.create({
   predictions: { marginHorizontal: 12, marginBottom: 5, padding: 9, backgroundColor: theme.surface, borderRadius: 15, borderWidth: 1, borderColor: theme.border, maxHeight: 196, elevation: 5 },
   predictionsScroll: { maxHeight: 156 },
   predictionsList: { gap: 5 },
-  predictionsTitle: { color: theme.blue, fontFamily: theme.font.bold, fontSize: 12, marginBottom: 4 },
+  predictionsTitle: { color: theme.blueText, fontFamily: theme.font.bold, fontSize: 12, marginBottom: 4 },
   prediction: { minHeight: 47, flexDirection: 'row', alignItems: 'center', gap: 9, borderRadius: 11, backgroundColor: theme.surfaceMuted, padding: 5 },
   predictionImage: { width: 38, height: 38, borderRadius: 9 },
   predictionImageFallback: { width: 38, height: 38, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.blueSoft },
@@ -661,8 +725,8 @@ const styles = createThemedStyles(theme => StyleSheet.create({
   marketCountText: { color: theme.muted, fontFamily: theme.font.regular, fontSize: 13 },
   boldText: { color: theme.ink, fontFamily: theme.font.bold },
   marketBarActions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  marketPill: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: theme.blueSoft, paddingHorizontal: 9, paddingVertical: 5, borderRadius: 10 },
-  marketPillText: { color: theme.blue, fontFamily: theme.font.semibold, fontSize: 12 },
+  marketPill: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: theme.blueSoft, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 10, minHeight: 32 },
+  marketPillText: { color: theme.blueLight, fontFamily: theme.font.semibold, fontSize: 12 },
   marketPillDanger: { backgroundColor: theme.dangerSoft },
   marketPillDangerText: { color: theme.danger },
   finishFooterWrap: { paddingHorizontal: 16, paddingBottom: 8, alignItems: 'center', gap: 8 },

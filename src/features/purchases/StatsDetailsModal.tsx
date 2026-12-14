@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Alert,
   Modal,
   Pressable,
   ScrollView,
@@ -12,6 +13,7 @@ import type { Purchase } from '../../core/models/caneto';
 import { categoryFor } from '../../core/categories';
 import { CanetoIcon } from '../../ui/CanetoIcon';
 import { createThemedStyles, theme } from '../../ui/theme';
+import { getErrorMessage } from '../../ui/error';
 
 const currency = (value: number) =>
   value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -30,6 +32,7 @@ export function StatsDetailsModal({
   onRecreate,
 }: StatsDetailsModalProps) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [recreating, setRecreating] = useState(false);
 
   const stats = useMemo(() => {
     const totalSpent = purchases.reduce((sum, p) => sum + (p.totalSpent || 0), 0);
@@ -40,7 +43,7 @@ export function StatsDetailsModal({
     // Métodos de pagamento
     const paymentMap: Record<string, { count: number; total: number }> = {};
     for (const p of purchases) {
-      const method = p.paymentMethod || 'credito';
+      const method = p.paymentMethod || 'nao_informado';
       if (!paymentMap[method]) {
         paymentMap[method] = { count: 0, total: 0 };
       }
@@ -198,7 +201,9 @@ export function StatsDetailsModal({
                         ? 'Cartão de Débito'
                         : method === 'credito'
                         ? 'Cartão de Crédito'
-                        : 'Dinheiro';
+                        : method === 'dinheiro'
+                        ? 'Dinheiro'
+                        : 'Não informado';
                     return (
                       <View key={method} style={styles.paymentRow}>
                         <View style={styles.paymentLeft}>
@@ -208,6 +213,8 @@ export function StatsDetailsModal({
                                 ? 'qr-code-outline'
                                 : method === 'dinheiro'
                                 ? 'cash-outline'
+                                : method === 'nao_informado'
+                                ? 'help-circle-outline'
                                 : 'card-outline'
                             }
                             size={18}
@@ -280,7 +287,15 @@ export function StatsDetailsModal({
                             {onRecreate && (
                               <Pressable
                                 style={styles.recreateBtn}
-                                onPress={() => onRecreate(p).then(onClose)}
+                                disabled={recreating}
+                                onPress={() => {
+                                  if (recreating) return;
+                                  setRecreating(true);
+                                  onRecreate(p)
+                                    .then(onClose)
+                                    .catch(error => Alert.alert('Não foi possível recriar a lista', getErrorMessage(error)))
+                                    .finally(() => setRecreating(false));
+                                }}
                               >
                                 <Ionicons
                                   name="refresh-outline"
@@ -535,7 +550,7 @@ const styles = createThemedStyles(theme =>
       gap: 8,
     },
     historyPrice: {
-      color: theme.blue,
+      color: theme.blueText,
       fontFamily: theme.font.bold,
       fontSize: 14,
     },

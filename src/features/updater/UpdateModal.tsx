@@ -102,7 +102,7 @@ export function UpdateModal({ visible, updateInfo, onClose }: UpdateModalProps) 
         <ScrollView style={styles.container} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
           {/* Header Icon */}
           <View style={styles.iconCircle}>
-            <Ionicons name="cloud-download-outline" size={23} color={theme.blue} />
+            <Ionicons name="cloud-download-outline" size={23} color={theme.blueText} />
           </View>
 
           {/* Titles */}
@@ -169,7 +169,7 @@ export function UpdateModal({ visible, updateInfo, onClose }: UpdateModalProps) 
             <View style={styles.errorContainer}>
               <Text style={styles.errorText}>{downloadError}</Text>
               <Pressable style={styles.browserFallbackButton} onPress={handleBrowserFallback}>
-                <Ionicons name="open-outline" size={16} color={theme.blue} />
+                <Ionicons name="open-outline" size={16} color={theme.blueText} />
                 <Text style={styles.browserFallbackText}>Baixar pelo navegador</Text>
               </Pressable>
             </View>
@@ -290,12 +290,12 @@ const styles = createThemedStyles(theme => StyleSheet.create({
   },
   newVersionLabel: {
     fontSize: 13,
-    color: theme.blue,
+    color: theme.blueText,
     fontFamily: theme.font.regular,
   },
   newVersionVal: {
     fontSize: 13,
-    color: theme.blue,
+    color: theme.blueText,
     fontFamily: theme.font.bold,
   },
   notesBox: {
@@ -352,7 +352,7 @@ const styles = createThemedStyles(theme => StyleSheet.create({
   progressPercentText: {
     fontSize: 13,
     fontFamily: theme.font.bold,
-    color: theme.blue,
+    color: theme.blueText,
   },
   progressBytesText: {
     fontSize: 12,
@@ -416,7 +416,7 @@ const styles = createThemedStyles(theme => StyleSheet.create({
     paddingVertical: 4,
   },
   browserFallbackText: {
-    color: theme.blue,
+    color: theme.blueText,
     fontSize: 13,
     fontFamily: theme.font.semibold,
     textDecorationLine: 'underline',

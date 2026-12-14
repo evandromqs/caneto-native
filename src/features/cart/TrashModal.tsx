@@ -186,10 +186,10 @@ function TrashDialog({
                   style={[styles.restoreItemButton, isRestoring && styles.disabled]}
                 >
                   {isRestoring ? (
-                    <ActivityIndicator size="small" color={theme.blue} />
+                    <ActivityIndicator size="small" color={theme.blueText} />
                   ) : (
                     <>
-                      <Ionicons name="arrow-undo" size={13} color={theme.blue} />
+                      <Ionicons name="arrow-undo" size={13} color={theme.blueText} />
                       <Text style={styles.restoreItemText}>Restaurar</Text>
                     </>
                   )}
@@ -342,7 +342,7 @@ const styles = createThemedStyles(theme => StyleSheet.create({
     borderRadius: 10,
   },
   restoreItemText: {
-    color: theme.blue,
+    color: theme.blueText,
     fontFamily: theme.font.bold,
     fontSize: 12,
   },

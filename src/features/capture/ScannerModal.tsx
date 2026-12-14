@@ -112,27 +112,35 @@ function ScannerDialog({ userId, purpose, onClose, onConfirm }: {
     });
   };
 
+  const attachReceiptPhoto = (base64: string) => {
+    remember({ items: [], receiptPhoto: `data:image/jpeg;base64,${base64}` });
+  };
+
   const recognizePhoto = async () => {
-    assertCanScan(quota);
+    if (busy) return;
     setBusy(true);
     setError('');
     try {
+      if (purpose !== 'receipt') assertCanScan(quota);
       const shot = await camera.current?.takePictureAsync({ base64: true, quality: 0.4 });
       if (!shot?.base64) throw new Error('Não foi possível capturar a foto.');
-      await recognizeBase64(shot.base64);
+      if (purpose === 'receipt') attachReceiptPhoto(shot.base64);
+      else await recognizeBase64(shot.base64);
     } catch (cause) {
       setError(getErrorMessage(cause));
     } finally { setBusy(false); }
   };
 
   const pickFromGallery = async () => {
-    assertCanScan(quota);
+    if (busy) return;
     setError('');
     try {
+      if (purpose !== 'receipt') assertCanScan(quota);
       const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], base64: true, quality: 0.45 });
       if (result.canceled || !result.assets[0]?.base64) return;
       setBusy(true);
-      await recognizeBase64(result.assets[0].base64);
+      if (purpose === 'receipt') attachReceiptPhoto(result.assets[0].base64);
+      else await recognizeBase64(result.assets[0].base64);
     } catch (cause) {
       setError(getErrorMessage(cause));
     } finally { setBusy(false); }
@@ -208,9 +216,9 @@ function ScannerDialog({ userId, purpose, onClose, onConfirm }: {
           <View style={styles.scannerMark}><Ionicons name="scan-outline" size={17} color="#8FABFF" /></View>
           <View style={styles.headerText}>
             <Text style={styles.headerTitle}>{purpose === 'receipt' ? 'Capturar nota fiscal' : 'Capturar produto'}</Text>
-            <Text style={styles.headerSubtitle}>{purpose === 'receipt' ? 'QR Code da nota' : 'Código ou foto'}</Text>
+            <Text style={styles.headerSubtitle}>{purpose === 'receipt' ? 'QR Code ou foto da nota' : 'Código ou foto'}</Text>
           </View>
-          <Pressable style={styles.close} onPress={onClose} accessibilityLabel="Fechar câmera"><Ionicons name="close" size={19} color="white" /></Pressable>
+          <Pressable style={styles.close} onPress={onClose} accessibilityRole="button" accessibilityLabel="Fechar câmera" hitSlop={8}><Ionicons name="close" size={19} color="white" /></Pressable>
         </View>
 
         {!draft ? <View style={styles.captureArea}>
@@ -220,7 +228,7 @@ function ScannerDialog({ userId, purpose, onClose, onConfirm }: {
               <View style={styles.cameraOverlay} pointerEvents="none">
                 {!!quota && <View style={styles.quotaOverlay}><Ionicons name="sparkles" size={12} color="#A7F3D0" /><Text style={styles.quotaText}>{quota.scansRemaining}/{quota.scansLimit} IA</Text></View>}
                 <View style={styles.scanTarget}><View style={styles.scanLine} /></View>
-                <Text style={styles.cameraHint}>{purpose === 'receipt' ? 'Aponte para o QR Code da nota fiscal' : 'Aponte para o código ou toque na câmera'}</Text>
+                <Text style={styles.cameraHint}>{purpose === 'receipt' ? 'Aponte para o QR Code ou toque na câmera para fotografar a nota' : 'Aponte para o código ou toque na câmera'}</Text>
               </View>
               {busy && <View style={styles.cameraBusy}><ActivityIndicator color="#FFFFFF" size="large" /><Text style={styles.cameraBusyText}>Analisando...</Text></View>}
             </View>
@@ -228,7 +236,7 @@ function ScannerDialog({ userId, purpose, onClose, onConfirm }: {
               <Pressable style={({ pressed }) => [styles.sideButton, pressed && styles.capturePressed, busy && styles.disabled]} disabled={busy} onPress={() => void pickFromGallery()} accessibilityLabel="Importar foto da galeria">
                 <Ionicons name="images-outline" size={22} color="#FFFFFF" />
               </Pressable>
-              <Pressable style={({ pressed }) => [styles.captureButton, pressed && styles.capturePressed, busy && styles.disabled]} disabled={busy} onPress={() => void recognizePhoto()} accessibilityLabel="Fotografar produto">
+              <Pressable style={({ pressed }) => [styles.captureButton, pressed && styles.capturePressed, busy && styles.disabled]} disabled={busy} onPress={() => void recognizePhoto()} accessibilityLabel={purpose === 'receipt' ? 'Fotografar nota fiscal' : 'Fotografar produto'}>
                 <View style={styles.captureButtonInner}><Ionicons name="camera" size={26} color="#FFFFFF" /></View>
               </Pressable>
               <Pressable style={({ pressed }) => [styles.sideButton, torch && styles.sideButtonActive, pressed && styles.capturePressed]} onPress={() => setTorch(v => !v)} accessibilityLabel={torch ? 'Desligar flash' : 'Ligar flash'}>
@@ -245,12 +253,13 @@ function ScannerDialog({ userId, purpose, onClose, onConfirm }: {
           <View style={styles.summaryInfo}>
             <Text style={styles.summaryName} numberOfLines={2}>{item.name}</Text>
             {!!item.brand && <Text style={styles.summaryMeta} numberOfLines={1}>{item.brand}</Text>}
-            <Text style={styles.summaryMeta} numberOfLines={1}>{item.categoryId}{item.ean ? ` · EAN ${item.ean}` : ''}{item.price != null ? ` · R$ ${item.price.toFixed(2).replace('.', ',')}` : ''}</Text>
+            <Text style={styles.summaryMeta} numberOfLines={1}>{item.categoryId}{item.ean ? ` · EAN ${item.ean}` : ''}{item.price != null ? ` · ${item.price.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}` : ''}</Text>
           </View>
         </View>
       </View> : <View key={`${item.ean || index}`} style={styles.invoiceItem}><View style={styles.invoiceIndex}><Text style={styles.invoiceIndexText}>{index + 1}</Text></View><View style={styles.invoiceCopy}><Text style={styles.invoiceName}>{item.name}</Text><Text style={styles.invoiceMeta}>{item.quantity} {item.unit}{item.price != null ? ` · ${item.price.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}` : ''}</Text></View></View>)}
       {(draft.storeName || draft.total != null) && <View style={styles.invoiceSummary}>{!!draft.storeName && <Text style={styles.storeName}>{draft.storeName}</Text>}{draft.total != null && <Text style={styles.invoiceTotal}>Total da nota: {draft.total.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</Text>}</View>}
-      {!draft.items.length && !draft.receiptQr && <Text style={styles.emptyDraft}>Nada identificado.</Text>}
+      {!!draft.receiptPhoto && !draft.items.length && <Image source={{ uri: draft.receiptPhoto }} style={styles.receiptPhotoPreview} resizeMode="contain" accessibilityLabel="Foto da nota fiscal" />}
+      {!draft.items.length && !draft.receiptQr && !draft.receiptPhoto && <Text style={styles.emptyDraft}>Nada identificado.</Text>}
       {!!error && <View style={styles.errorBanner}><Ionicons name="alert-circle-outline" size={18} color="#FCA5A5" /><Text style={styles.error}>{error}</Text></View>}
       <View style={styles.confirmActions}>
         {purpose === 'items' ? (
@@ -373,5 +382,6 @@ const styles = createThemedStyles(theme => StyleSheet.create({
   storeName: { color: '#FFFFFF', fontFamily: theme.font.bold, fontSize: 14 },
   invoiceTotal: { color: '#A7F3D0', fontFamily: theme.font.bold, fontSize: 15, marginTop: 3 },
   emptyDraft: { color: '#CBD5E1', fontFamily: theme.font.regular, textAlign: 'center', padding: 20 },
+  receiptPhotoPreview: { width: '100%', height: 260, borderRadius: 14, backgroundColor: '#0F172A' },
   confirmActions: { flexDirection: 'row', gap: 9, marginTop: 2 },
 }));

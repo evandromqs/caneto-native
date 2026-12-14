@@ -24,6 +24,23 @@ interface VersionItem {
 
 const VERSIONS: VersionItem[] = [
   {
+    version: 'v1.3.1',
+    date: '14 de Dezembro de 2026',
+    title: 'Correções de compras, listas finalizadas e modo escuro',
+    highlights: [
+      { tag: 'correcao', text: 'Listas finalizadas voltam a mostrar os itens comprados.' },
+      { tag: 'correcao', text: 'Reabrir e finalizar de novo cria uma nova compra no histórico, sem apagar a anterior.' },
+      { tag: 'correcao', text: 'Remover amigo agora funciona.' },
+      { tag: 'correcao', text: 'Total pago aceita valores com ponto ou vírgula e não grava mais valores errados.' },
+      { tag: 'correcao', text: 'Foto da nota fiscal anexa direto, sem gastar a cota de IA.' },
+      { tag: 'correcao', text: 'Som e vibração não tocam mais em dobro ao adicionar ou marcar itens.' },
+      { tag: 'novo', text: 'Barra de ações na lista: colar itens, desmarcar todos, limpar comprados e abrir a lixeira.' },
+      { tag: 'novo', text: 'Opções da lista: finalizar compra parcial, reabrir e duplicar.' },
+      { tag: 'melhoria', text: 'Janelas sobem junto com o teclado e o fluxo de finalizar não fecha com um toque fora.' },
+      { tag: 'design', text: 'Textos em azul mais legíveis no modo escuro e valores no formato R$ 1.234,56.' },
+    ],
+  },
+  {
     version: 'v1.1.0',
     date: '29 de Outubro de 2026',
     title: 'Importação em lote, ações de mercado, tela ativa, vibração e novo fechamento',
@@ -79,8 +96,8 @@ export function ChangelogModal({ visible, onClose }: ChangelogModalProps) {
       case 'melhoria':
         return (
           <View style={[styles.badge, styles.badgeMelhoria]}>
-            <Ionicons name="flash" size={10} color={theme.blue} />
-            <Text style={[styles.badgeText, { color: theme.blue }]}>Melhoria</Text>
+            <Ionicons name="flash" size={10} color={theme.blueText} />
+            <Text style={[styles.badgeText, { color: theme.blueText }]}>Melhoria</Text>
           </View>
         );
       case 'correcao':
@@ -241,7 +258,7 @@ const styles = createThemedStyles(theme =>
       borderRadius: 8,
     },
     versionBadgeText: {
-      color: theme.blue,
+      color: theme.blueText,
       fontFamily: theme.font.bold,
       fontSize: 12,
     },

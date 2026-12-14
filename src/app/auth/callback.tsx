@@ -26,7 +26,7 @@ export default function AccountCallbackRoute() {
 
   return <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
     <View style={styles.content}>
-      {status === 'checking' && <><ActivityIndicator size="large" color={theme.blue} /><Text style={styles.message}>Validando seu link...</Text></>}
+      {status === 'checking' && <><ActivityIndicator size="large" color={theme.blueText} /><Text style={styles.message}>Validando seu link...</Text></>}
       {status === 'recovery' && <RecoveryPasswordForm onComplete={() => router.replace('/')} />}
       {status === 'error' && <><Text style={styles.error}>{message}</Text><Pressable style={styles.button} onPress={() => router.replace('/')}><Text style={styles.buttonText}>Voltar ao login</Text></Pressable></>}
     </View>

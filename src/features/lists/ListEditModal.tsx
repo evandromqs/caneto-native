@@ -174,12 +174,28 @@ function ListEditDialog({
               onPress={() => setEditingName(true)}
             />
           )}
-          {!!onShare && (
+          {!!onComplete && canEdit && (list.isCompleted || (list.items?.length ?? 0) > 0) && (
+            <QuickAction
+              icon={list.isCompleted ? 'refresh-outline' : 'checkmark-done-outline'}
+              label={list.isCompleted ? 'Reabrir lista' : 'Finalizar compra'}
+              disabled={busy}
+              onPress={() => void run(() => onComplete(list), list.isCompleted)}
+            />
+          )}
+          {!!onShare && own && (
             <QuickAction
               icon="share-social-outline"
               label="Compartilhar"
               disabled={busy}
               onPress={() => { onClose(); onShare(list); }}
+            />
+          )}
+          {!!onDuplicate && (
+            <QuickAction
+              icon="copy-outline"
+              label="Duplicar"
+              disabled={busy}
+              onPress={() => void run(() => onDuplicate(list), true)}
             />
           )}
           {!!onOpenTrash && (
@@ -202,7 +218,7 @@ function ListEditDialog({
               });
             }}
           />
-          {!!onDelete && canEdit && (
+          {!!onDelete && own && (
             <QuickAction
               icon="trash-bin-outline"
               label="Excluir lista"
@@ -313,10 +329,10 @@ const styles = createThemedStyles(theme => StyleSheet.create({
     backgroundColor: theme.blue,
   },
   segmentText: { color: theme.muted, fontFamily: theme.font.bold, fontSize: 13 },
-  segmentTextActive: { color: theme.blue },
+  segmentTextActive: { color: theme.blueText },
   segmentTextConnected: { color: '#FFFFFF' },
   connectedSubform: { gap: 6, marginTop: 4 },
-  connectedLabel: { color: theme.blue, fontFamily: theme.font.bold, fontSize: 13 },
+  connectedLabel: { color: theme.blueText, fontFamily: theme.font.bold, fontSize: 13 },
   connectedInput: { borderColor: theme.blueLight },
   connectionCard: {
     flexDirection: 'row',
@@ -396,7 +412,7 @@ const styles = createThemedStyles(theme => StyleSheet.create({
   },
   sourceListOptionActive: { borderColor: theme.blue },
   sourceListName: { flex: 1, color: theme.ink, fontFamily: theme.font.semibold, fontSize: 13 },
-  sourceListNameActive: { color: theme.blue, fontFamily: theme.font.bold },
+  sourceListNameActive: { color: theme.blueText, fontFamily: theme.font.bold },
   sourceListItemCount: { color: theme.muted, fontFamily: theme.font.regular, fontSize: 12 },
   sourceInfoCard: {
     padding: 8,

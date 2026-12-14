@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Modal, Pressable, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Ionicons } from '@expo/vector-icons';
@@ -24,6 +24,7 @@ function JoinListDialog({ onClose, onJoin }: { onClose: () => void; onJoin: (cod
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [scannerOpen, setScannerOpen] = useState(false);
+  const scanHandledRef = useRef(false);
   const [permission, requestPermission] = useCameraPermissions();
 
   const submitCode = async (targetCode: string) => {
@@ -51,6 +52,7 @@ function JoinListDialog({ onClose, onJoin }: { onClose: () => void; onJoin: (cod
         return;
       }
     }
+    scanHandledRef.current = false;
     setScannerOpen(true);
   };
 
@@ -105,8 +107,10 @@ function JoinListDialog({ onClose, onJoin }: { onClose: () => void; onJoin: (cod
             facing="back"
             barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
             onBarcodeScanned={event => {
+              if (scanHandledRef.current) return;
               const extracted = extractShareCode(event.data ?? '');
               if (extracted.length >= 4) {
+                scanHandledRef.current = true;
                 setScannerOpen(false);
                 setCode(extracted);
                 void submitCode(extracted);
@@ -136,12 +140,14 @@ function ShareListDialog({ list, onClose, onChanged }: { list: List; onClose: ()
   const [mode, setMode] = useState<'qr' | 'code'>('qr');
   const [requests, setRequests] = useState<AccessRequest[]>([]);
   const [message, setMessage] = useState('');
+  const listRef = useRef(list);
+  listRef.current = list;
 
   useEffect(() => {
     let active = true;
     const sync = async () => {
       try {
-        const shareCode = await ensureShareCode(list);
+        const shareCode = await ensureShareCode(listRef.current);
         if (active) setCode(shareCode);
         const pending = await loadAccessRequests(list.id);
         if (active) {
@@ -155,7 +161,7 @@ function ShareListDialog({ list, onClose, onChanged }: { list: List; onClose: ()
     void sync();
     const timer = setInterval(() => void sync(), 12000);
     return () => { active = false; clearInterval(timer); };
-  }, [list]);
+  }, [list.id]);
 
   const shareUrl = code ? `https://caneto.online/app?code=${code}` : '';
   const qrImageUrl = shareUrl ? `https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=8&data=${encodeURIComponent(shareUrl)}` : '';

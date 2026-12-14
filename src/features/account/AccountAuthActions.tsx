@@ -66,7 +66,7 @@ export function AccountAuthActions({ onGoogleResult, onError }: Props) {
     <Pressable style={styles.google} onPress={() => { void google(); }} accessibilityRole="button"
       accessibilityLabel="Continuar com o Google" disabled={busy}>
       {busy ? (
-        <ActivityIndicator color={theme.blue} />
+        <ActivityIndicator color={theme.blueText} />
       ) : (
         <View style={styles.googleContent}>
           <GoogleColorIcon />
@@ -105,7 +105,7 @@ const styles = createThemedStyles(theme => StyleSheet.create({
   googleContent: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
   googleText: { color: theme.ink, fontFamily: theme.font.semibold, fontSize: 14 },
   forgot: { alignItems: 'center', justifyContent: 'center', minHeight: 40, marginTop: 10 },
-  forgotText: { color: theme.blue, fontFamily: theme.font.semibold, fontSize: 14 },
+  forgotText: { color: theme.blueText, fontFamily: theme.font.semibold, fontSize: 14 },
   hint: { color: theme.subtle, fontFamily: theme.font.regular, fontSize: 12, textAlign: 'center', marginTop: 8 },
   backdrop: { flex: 1, backgroundColor: theme.dialog.backdrop, justifyContent: 'center', paddingHorizontal: 20 },
   dialog: { backgroundColor: theme.surface, borderRadius: 24, padding: 24, gap: 12 },

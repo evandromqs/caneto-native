@@ -44,10 +44,10 @@ jobs:
           test -n "$EXPO_TOKEN" || { echo 'Configure o secret EXPO_TOKEN antes de publicar atualizações EAS.'; exit 1; }
 
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: 20
           cache: npm

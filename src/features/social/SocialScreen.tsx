@@ -80,10 +80,10 @@ export function SocialScreen(props: SocialScreenProps) {
   const accessed = props.accessedLists ?? [];
   const query = props.searchQuery?.trim() ?? '';
   const results = props.searchResults ?? [];
-  const badge = received.length + invitations.length || accepted.length;
+  const badge = received.length + invitations.length;
 
   return <View style={styles.root}>
-    <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <ScrollView contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 12) + 150 }]} keyboardShouldPersistTaps="handled">
       <View style={styles.segmentWrap}>
         <View style={styles.segment}>
           <Pressable onPress={() => setTab('friends')} style={[styles.segmentButton, tab === 'friends' && styles.segmentActive]} accessibilityRole="tab" accessibilityState={{ selected: tab === 'friends' }}>
@@ -108,7 +108,7 @@ export function SocialScreen(props: SocialScreenProps) {
       </View>}
       {query && <View style={styles.card}>
         {query.length < 2 ? <Text style={styles.emptyText}>Digite pelo menos 2 caracteres para pesquisar amigos...</Text> :
-          props.searchLoading ? <View style={styles.loadingRow}><ActivityIndicator color={theme.blue} /><Text style={styles.blueText}>Buscando usuários...</Text></View> :
+          props.searchLoading ? <View style={styles.loadingRow}><ActivityIndicator color={theme.blueText} /><Text style={styles.blueText}>Buscando usuários...</Text></View> :
             results.length === 0 ? <Text style={styles.emptyText}>Nenhum perfil listado para “{query}”.</Text> : <>
               <Text style={styles.sectionTitle}>Resultados encontrados ({results.length})</Text>
               {results.map(user => <View key={user.id} style={styles.personRow}>
@@ -137,8 +137,8 @@ export function SocialScreen(props: SocialScreenProps) {
           {sent.map(friend => <View key={friend.id} style={styles.personRow}><Avatar name={friend.name} url={friend.avatarUrl} size={34} /><View style={styles.personInfo}><Text style={styles.personName}>@{friend.username}</Text><Text style={styles.blueText}>Aguardando resposta...</Text></View><Action label="Cancelar" danger onPress={props.onCancelRequest ? () => props.onCancelRequest?.(friend) : undefined} /></View>)}
         </Section>}
         <Section title={`Meus amigos conectados (${accepted.length})`}>
-          {props.friendsLoading ? <ActivityIndicator color={theme.blue} /> : accepted.length === 0 ?
-            <View style={styles.empty}><View style={styles.emptyIcon}><Ionicons name="people-outline" size={25} color={theme.blue} /></View>
+          {props.friendsLoading ? <ActivityIndicator color={theme.blueText} /> : accepted.length === 0 ?
+            <View style={styles.empty}><View style={styles.emptyIcon}><Ionicons name="people-outline" size={25} color={theme.blueText} /></View>
               <Text style={styles.emptyTitle}>{props.friendsError ? 'Não foi possível carregar seus amigos.' : 'Nenhum amigo conectado ainda'}</Text>
               <Text style={styles.emptyText}>{props.friendsError ? 'Verifique sua conexão e tente novamente.' : 'Use a busca no topo para encontrar amigos e comprar juntos.'}</Text>
               {props.friendsError && props.onRetryFriends && <Pressable onPress={props.onRetryFriends}><Text style={styles.blueText}>Tentar novamente</Text></Pressable>}
@@ -148,7 +148,7 @@ export function SocialScreen(props: SocialScreenProps) {
         </Section>
         <Section title={`Listas que acesso (${accessed.length})`}>
           {accessed.length === 0 ? <Text style={styles.emptyText}>As listas compartilhadas por outras pessoas aparecerão aqui.</Text> : accessed.map(list => <Pressable key={list.id} style={styles.personRow} onPress={props.onOpenList ? () => props.onOpenList?.(list.id) : undefined} disabled={!props.onOpenList}>
-            <View style={styles.personInfo}><Text style={styles.personName}>{list.name}</Text><Text style={styles.personSub}>{list.ownerName ? `De ${list.ownerName}` : 'Lista compartilhada'}{list.joinedAt ? ` · Acesso em ${new Date(list.joinedAt).toLocaleDateString('pt-BR')}` : ''}</Text></View><Ionicons name="chevron-forward" size={18} color={theme.blue} />
+            <View style={styles.personInfo}><Text style={styles.personName}>{list.name}</Text><Text style={styles.personSub}>{list.ownerName ? `De ${list.ownerName}` : 'Lista compartilhada'}{list.joinedAt ? ` · Acesso em ${new Date(list.joinedAt).toLocaleDateString('pt-BR')}` : ''}</Text></View><Ionicons name="chevron-forward" size={18} color={theme.blueText} />
           </Pressable>)}
         </Section>
       </> : props.ranking ? <RankingContent ranking={props.ranking} onOpenPerson={props.onOpenRankingPerson} /> :
@@ -186,15 +186,15 @@ const styles = createThemedStyles(theme => StyleSheet.create({
   root: { flex: 1, backgroundColor: theme.background }, content: { gap: 14, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 124 },
   segmentWrap: { alignItems: 'center' }, segment: { width: '100%', backgroundColor: theme.surfaceMuted, borderColor: theme.border, borderWidth: 1, borderRadius: 17, flexDirection: 'row', padding: 5, gap: 5 },
   segmentButton: { flex: 1, minHeight: 42, borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 }, segmentActive: { backgroundColor: theme.blue }, segmentText: { fontFamily: theme.font.bold, fontSize: 15, color: theme.ink }, segmentTextActive: { color: '#FFFFFF' },
-  badge: { backgroundColor: theme.blueSoft, paddingHorizontal: 7, borderRadius: 20, minWidth: 22, alignItems: 'center' }, badgeActive: { backgroundColor: theme.surface }, badgeText: { color: theme.blue, fontFamily: theme.font.bold, fontSize: 11 }, badgeTextActive: { color: theme.blue },
+  badge: { backgroundColor: theme.blueSoft, paddingHorizontal: 7, borderRadius: 20, minWidth: 22, alignItems: 'center' }, badgeActive: { backgroundColor: theme.surface }, badgeText: { color: theme.blueText, fontFamily: theme.font.bold, fontSize: 11 }, badgeTextActive: { color: theme.blueText },
   searchBar: { minHeight: 49, backgroundColor: theme.surfaceMuted, borderRadius: 16, borderWidth: 1, borderColor: theme.border, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 13, gap: 9 }, searchInput: { flex: 1, fontFamily: theme.font.semibold, fontSize: 14, color: theme.ink, paddingVertical: 8 },
-  card: { backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, borderRadius: 16, padding: 15, gap: 10 }, highlightCard: { backgroundColor: theme.blueSoft, borderColor: theme.borderStrong }, sectionTitle: { color: theme.ink, fontFamily: theme.font.bold, fontSize: 15 }, highlightTitle: { color: theme.blue },
-  personRow: { minHeight: 53, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: theme.background, borderRadius: 13, borderWidth: 1, borderColor: theme.border, padding: 9 }, stackRow: { gap: 8 }, personInfo: { flex: 1, minWidth: 0 }, personName: { fontFamily: theme.font.bold, fontSize: 14, color: theme.ink }, personSub: { fontFamily: theme.font.regular, fontSize: 12, color: theme.muted }, blueText: { fontFamily: theme.font.semibold, fontSize: 12, color: theme.blue },
+  card: { backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, borderRadius: 16, padding: 15, gap: 10 }, highlightCard: { backgroundColor: theme.blueSoft, borderColor: theme.borderStrong }, sectionTitle: { color: theme.ink, fontFamily: theme.font.bold, fontSize: 15 }, highlightTitle: { color: theme.blueText },
+  personRow: { minHeight: 53, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: theme.background, borderRadius: 13, borderWidth: 1, borderColor: theme.border, padding: 9 }, stackRow: { gap: 8 }, personInfo: { flex: 1, minWidth: 0 }, personName: { fontFamily: theme.font.bold, fontSize: 14, color: theme.ink }, personSub: { fontFamily: theme.font.regular, fontSize: 12, color: theme.muted }, blueText: { fontFamily: theme.font.semibold, fontSize: 12, color: theme.blueText },
   avatar: { backgroundColor: theme.blue, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }, avatarText: { color: '#FFFFFF', fontFamily: theme.font.bold, fontSize: 18 }, onlineDot: { position: 'absolute', right: -1, bottom: -1, width: 12, height: 12, borderRadius: 6, borderWidth: 2, borderColor: '#FFFFFF', backgroundColor: theme.success },
   listIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: theme.blue, alignItems: 'center', justifyContent: 'center' }, actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }, action: { borderRadius: 10, paddingHorizontal: 11, minHeight: 33, alignItems: 'center', justifyContent: 'center' }, actionBlue: { backgroundColor: theme.blue }, actionDanger: { backgroundColor: theme.dangerSoft, borderWidth: 1, borderColor: '#FECACA' }, actionText: { fontFamily: theme.font.bold, fontSize: 12, color: '#FFFFFF' }, actionDangerText: { color: theme.danger },
-  empty: { alignItems: 'center', paddingVertical: 20, gap: 8 }, emptyIcon: { width: 50, height: 50, borderRadius: 16, backgroundColor: theme.blueSoft, alignItems: 'center', justifyContent: 'center' }, emptyTitle: { textAlign: 'center', fontFamily: theme.font.bold, fontSize: 14, color: theme.ink }, emptyText: { textAlign: 'center', fontFamily: theme.font.regular, fontSize: 13, color: theme.muted }, loadingRow: { flexDirection: 'row', justifyContent: 'center', gap: 8 }, more: { color: theme.blue, fontFamily: theme.font.bold, fontSize: 13, textAlign: 'center', paddingVertical: 8 }, pill: { color: theme.blue, backgroundColor: theme.blueSoft, overflow: 'hidden', borderRadius: 12, paddingHorizontal: 8, paddingVertical: 5, fontFamily: theme.font.bold, fontSize: 11 },
+  empty: { alignItems: 'center', paddingVertical: 20, gap: 8 }, emptyIcon: { width: 50, height: 50, borderRadius: 16, backgroundColor: theme.blueSoft, alignItems: 'center', justifyContent: 'center' }, emptyTitle: { textAlign: 'center', fontFamily: theme.font.bold, fontSize: 14, color: theme.ink }, emptyText: { textAlign: 'center', fontFamily: theme.font.regular, fontSize: 13, color: theme.muted }, loadingRow: { flexDirection: 'row', justifyContent: 'center', gap: 8 }, more: { color: theme.blueText, fontFamily: theme.font.bold, fontSize: 13, textAlign: 'center', paddingVertical: 8 }, pill: { color: theme.blueText, backgroundColor: theme.blueSoft, overflow: 'hidden', borderRadius: 12, paddingHorizontal: 8, paddingVertical: 5, fontFamily: theme.font.bold, fontSize: 11 },
   floating: { position: 'absolute', alignSelf: 'center', zIndex: 20 },
   joinButton: { borderRadius: theme.radius.xxl, paddingHorizontal: 20, elevation: 6 },
   modalShade: { flex: 1, backgroundColor: theme.dialog.backdrop, justifyContent: 'center', padding: 18 }, modalCard: { maxHeight: '75%', backgroundColor: theme.surface, borderRadius: 20, padding: 18, gap: 12 },
-  score: { fontFamily: theme.font.bold, fontSize: 17, color: theme.ink }, progressTrack: { height: 10, borderRadius: 6, backgroundColor: theme.border, overflow: 'hidden' }, progressFill: { height: 10, borderRadius: 6, backgroundColor: theme.blue }, statsRow: { flexDirection: 'row', gap: 7 }, statMini: { flex: 1, borderRadius: 11, padding: 7, alignItems: 'center', backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }, statValue: { color: theme.ink, fontFamily: theme.font.bold, fontSize: 15 }, statLabel: { color: theme.muted, fontFamily: theme.font.regular, fontSize: 10, textAlign: 'center' }, achievementUnlocked: { backgroundColor: theme.successSoft, borderColor: theme.success }, rank: { color: theme.blue, fontFamily: theme.font.bold, fontSize: 15 },
+  score: { fontFamily: theme.font.bold, fontSize: 17, color: theme.ink }, progressTrack: { height: 10, borderRadius: 6, backgroundColor: theme.border, overflow: 'hidden' }, progressFill: { height: 10, borderRadius: 6, backgroundColor: theme.blue }, statsRow: { flexDirection: 'row', gap: 7 }, statMini: { flex: 1, borderRadius: 11, padding: 7, alignItems: 'center', backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }, statValue: { color: theme.ink, fontFamily: theme.font.bold, fontSize: 15 }, statLabel: { color: theme.muted, fontFamily: theme.font.regular, fontSize: 10, textAlign: 'center' }, achievementUnlocked: { backgroundColor: theme.successSoft, borderColor: theme.success }, rank: { color: theme.blueText, fontFamily: theme.font.bold, fontSize: 15 },
 }));

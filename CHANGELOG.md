@@ -16,8 +16,8 @@ Cada versão abaixo tem escopo fechado, critério de aceite e arquivos esperados
 | Versão | Tipo | Correção | Origem na auditoria | status |
 | --- | --- | --- | --- | --- |
 | 1.1.2 | PATCH | Limpar comprados move todos os itens para a lixeira | P0.1 | Publicado |
-| 1.1.3 | PATCH | Remover amigo usa a tabela `friendships` | P0.4 | Pulado |
-| 1.1.4 | PATCH | Reabrir limpa pendência fiscal; histórico não é sobrescrito | P0.5 | Pulado |
+| 1.1.3 | PATCH | Remover amigo usa a tabela `friendships` | P0.4 | Incluído na 1.3.1 |
+| 1.1.4 | PATCH | Reabrir limpa pendência fiscal; histórico não é sobrescrito | P0.5 | Incluído na 1.3.1 |
 | 1.1.5 | PATCH | Fila de sync resiste a erro permanente (dead-letter) | P0.7 | Pulado |
 | 1.1.6 | PATCH | Tamanho de fonte, alto contraste e notificações com efeito real | P0.6 | Pulado |
 | 1.1.7 | PATCH | Fotos de produto/etiqueta/recibo no Supabase Storage | P0.2 | Pulado |
@@ -27,7 +27,8 @@ Cada versão abaixo tem escopo fechado, critério de aceite e arquivos esperados
 | 1.2.2 | MINOR | Conta: onboarding com perfil/@/visibilidade/preferências, avatar, troca de senha, excluir conta e tela de upgrade | P1 | Planejado |
 | 1.2.3 | MINOR | Captura: lanterna, trocar câmera, galeria, modo etiqueta, modo lista e auditoria de nota | P1 | Planejado |
 | 1.3.0 | MINOR | Social: presença, ranking com amigos e push real | P1 | Planejado |
-| 1.3.1 | MINOR | Itens: observações, etiqueta com IA, nutrição/OFF, preço promocional, voz e multi-add inline | P1 | Planejado |
+| 1.3.1 | PATCH | Revisão geral: correções de compra, social, UI e modo escuro | Revisão de código | Publicado |
+| 1.3.2 | MINOR | Itens: observações, etiqueta com IA, nutrição/OFF, preço promocional, voz e multi-add inline | P1 | Planejado |
 | 1.4.0 | MINOR | Locais: favoritos, métricas/ofertas e catálogo vivo | P1 | Planejado |
 | 1.4.1 | PATCH | QA final, matriz de paridade atualizada, docs e alinhamento de versões | P2 | Planejado |
 
@@ -54,6 +55,43 @@ Cada versão abaixo tem escopo fechado, critério de aceite e arquivos esperados
 - Após matar o app e reabrir, nenhum item removido reaparece.
 - Todos os itens removidos aparecem na lixeira e podem ser restaurados.
 - Itens não marcados permanecem intactos.
+
+---
+
+## v1.3.1 — Revisão geral de falhas e UX (2026-12-14)
+
+**Status:** Publicado
+
+### Correções
+
+- **P0.4 — Remover amigo:** `removeFriendship` usava a tabela inexistente `friends`; agora exclui de `friendships`, confere se o usuário faz parte da amizade e mostra o erro na tela.
+- **P0.5 — Reabrir lista:** reabrir limpa a nota pendente e o comprovante da compra anterior e arquiva o histórico (`history-<lista>` → `history-<lista>-<data>`), então finalizar de novo cria um registro novo.
+- **Lista finalizada sem itens:** a tela da lista finalizada (ou de visualizador) não mostrava os itens comprados; agora aparecem no bloco "No carrinho".
+- **Total pago:** "12.50" era gravado como R$ 1.250,00 e campo vazio virava R$ 0,00. Novo `parseMoneyInput` aceita vírgula ou ponto e usa o total calculado se o campo estiver vazio.
+- **Edição de item:** o modal fechava mesmo quando o salvamento falhava; agora o erro aparece e as edições ficam.
+- **Nota fiscal por foto:** no modo recibo, a foto era enviada ao reconhecimento de produto (falhava e gastava cota de IA); agora é anexada direto.
+- **Cota de IA esgotada:** o botão da câmera não dava retorno; agora mostra a mensagem.
+- **Colar lista:** preços com vírgula ("R$ 24,90") eram quebrados em dois itens; erros de importação agora aparecem.
+- **Som e vibração em dobro** ao adicionar ou marcar itens.
+- **Câmera/galeria no item:** pede permissão antes e mostra erro em vez de falhar em silêncio; leitor de código de barras não dispara busca duplicada.
+- **Entrar por QR:** leitura não dispara pedidos duplicados; o polling de pedidos de acesso não reinicia a cada atualização da lista.
+- **Selo do Social** mostrava a quantidade de amigos como notificação.
+- **Formas de pagamento** com acento (Débito, Crédito) e compras sem forma registrada não contam mais como crédito.
+
+### Melhorias de UX
+
+- Barra de ações na lista: contagem, Colar, Desmarcar, Limpar (com confirmação) e Lixeira.
+- Opções da lista: Finalizar compra (parcial), Reabrir e Duplicar; Excluir e Compartilhar só para o dono.
+- Janelas (`ModalSheet`) sobem com o teclado no Android; o fluxo de finalizar não fecha com toque fora.
+- Botão "Reabrir" dentro da lista finalizada.
+- Mensagem "Tudo no carrinho!" quando todos os itens estão marcados.
+- Modo escuro: novo token `blueText` e `blueLight` mais claro para textos e ícones azuis legíveis.
+- Valores em R$ no padrão pt-BR, espaço inferior correto no Social e em Locais, versão exibida sem ".0" extra e botão para buscar atualização online.
+
+### CI
+
+- Actions atualizadas para versões com Node 24 (`checkout`, `setup-node`, `setup-java`, `upload-artifact` @v5).
+- O arquivo `.sha256` agora contém só o nome do APK, permitindo `sha256sum -c`.
 
 ---
 
@@ -164,7 +202,7 @@ Cada versão abaixo tem escopo fechado, critério de aceite e arquivos esperados
 
 - Presença em listas, ranking com amigos e push com token no perfil.
 
-## v1.3.1 — Itens avançados (planejado)
+## v1.3.2 — Itens avançados (planejado)
 
 - Observações, etiqueta com IA, nutrição/Open Food Facts, preço promocional, ditado por voz e multi-add inline.
 

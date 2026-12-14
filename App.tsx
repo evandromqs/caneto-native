@@ -399,8 +399,6 @@ export default function App() {
     setBusy(true);
     try {
       await addItem(session.user.id, selectedId, name);
-      void triggerHaptic('light');
-      void playSound('add');
       await refresh(session.user.id);
     }
     catch (error) { errorMessage(error); throw error; } finally { setBusy(false); }
@@ -408,8 +406,6 @@ export default function App() {
   async function toggle(item: Item) {
     if (!session || !selected || selected.is_completed || selected.permission === 'viewer') return;
     const nextChecked = !item.checked;
-    void triggerHaptic(nextChecked ? 'medium' : 'light');
-    void playSound(nextChecked ? 'check' : 'uncheck');
     try { await setItemChecked(item, nextChecked); await refresh(session.user.id); }
     catch (error) { errorMessage(error); }
   }
@@ -542,6 +538,7 @@ export default function App() {
     onBack={leaveSelectedList}
     onOptions={() => { setModalListId(selected.id); setModal('list'); }}
     onSelectStore={() => setModal('store')}
+    onReopen={selected.permission !== 'viewer' ? () => mutate(() => setListCompleted(selected, false), false) : undefined}
     onToggle={item => { const legacy = selected.items.find(row => row.id === item.id); if (legacy) return toggle(legacy); }}
     onEdit={item => { if (!selected.is_completed && selected.permission !== 'viewer') { setModalItemId(item.id); setModal('item'); } }}
     onAdd={addProduct}
@@ -836,7 +833,7 @@ export default function App() {
       }}
       onDelete={list => mutate(async () => { await removeList(list.id); if (selectedId === list.id) setSelectedId(null); }, false)}
       onComplete={async list => { const legacy = lists.find(row => row.id === list.id); if (!legacy) return; if (list.isCompleted) await mutate(() => setListCompleted(legacy, false), false); else { setModalListId(list.id); setModal('payment'); } }} />
-    <ItemEditModal visible={modal === 'item'} item={modalItem} isCompleted={selected?.is_completed ?? false} onClose={() => setModal(null)} onSave={async changes => { if (modalItem) await mutate(() => saveItemChanges(modalItem, changes)); }} onDelete={async () => { if (modalItem) startDeleteItem(modalItem); }} />
+    <ItemEditModal visible={modal === 'item'} item={modalItem} isCompleted={selected?.is_completed ?? false} onClose={() => setModal(null)} onSave={async changes => { if (!modalItem) return; await saveItemChanges(modalItem, changes); await refresh(session.user.id); setModal(null); }} onDelete={async () => { if (modalItem) startDeleteItem(modalItem); }} />
     <JoinListModal visible={modal === 'join'} onClose={() => setModal(null)} onJoin={async code => { const result = await joinListByCode(code); if (result === 'joined') await refresh(session.user.id); return result; }} />
     <ShareListModal visible={modal === 'share'} list={modalList} onClose={() => { setModal(null); void refresh(session.user.id); }} onChanged={() => refresh(session.user.id)} />
     <ProfileModal visible={modal === 'profile'} userId={session.user.id} email={session.user.email ?? ''} onClose={() => { setModal(null); void canetoData.profile(session.user.id).then(setProfile).catch(errorMessage); }} />

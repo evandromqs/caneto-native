@@ -355,12 +355,28 @@ export function SettingsScreen(props: SettingsScreenProps) {
         <View style={styles.aboutRow}>
           <View style={styles.flex}>
             <Text style={[styles.toggleTitle, { fontSize: scaled(13) }]}>
-              Caneto™ v{props.version || '1.2.5'}.{props.onlineUpdate?.number && props.onlineUpdate.number !== 'Base' ? props.onlineUpdate.number : '0'}
+              Caneto™ v{props.version || '—'}
             </Text>
             <Text style={[styles.toggleDescription, { fontSize: scaled(11) }]}>
-              {props.buildDate ? `Atualizado em ${props.buildDate}` : 'Atualizações automáticas ativadas'}
+              {props.buildDate
+                ? `Atualizado em ${props.buildDate}`
+                : props.onlineUpdate?.number && props.onlineUpdate.number !== 'Base' && props.onlineUpdate.number !== 'Sem número'
+                  ? `Atualização online #${props.onlineUpdate.number}`
+                  : 'Versão instalada pelo APK'}
             </Text>
           </View>
+          {props.onCheckOnlineUpdate && !props.onCheckUpdate && (
+            <Pressable
+              style={[styles.secondaryBadge, props.checkingOnlineUpdate && { opacity: 0.6 }]}
+              onPress={() => { void triggerHaptic('selection'); props.onCheckOnlineUpdate?.(); }}
+              disabled={props.checkingOnlineUpdate}
+              accessibilityRole="button"
+              accessibilityLabel="Buscar atualização online"
+            >
+              <Ionicons name="refresh-outline" size={14} color={theme.ink} />
+              <Text style={styles.secondaryBadgeText}>{props.checkingOnlineUpdate ? 'Buscando...' : 'Buscar'}</Text>
+            </Pressable>
+          )}
           {props.onCheckUpdate && (
             <Pressable style={styles.secondaryBadge} onPress={props.onCheckUpdate} accessibilityRole="button">
               <Ionicons name="cloud-download-outline" size={14} color={theme.ink} />

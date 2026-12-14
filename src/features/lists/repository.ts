@@ -166,9 +166,32 @@ export async function addBatchItems(
 export async function setListCompleted(list: List, completed: boolean) {
   const now = Date.now();
   const total = list.items.reduce((sum, item) => sum + (item.price ?? 0) * item.quantity, 0);
+  const wasCompleted = list.is_completed;
+  const previousCompletedAt = list.domain?.completedAt;
   patchLists(lists => lists.map(row => row.id === list.id ? {
     ...row, is_completed: completed, updated_at: now,
-    domain: row.domain ? { ...row.domain, isCompleted: completed, completedAt: completed ? now : undefined, totalSpent: completed ? total : undefined, updatedAt: now } : row.domain,
+    domain: row.domain ? {
+      ...row.domain, isCompleted: completed, completedAt: completed ? now : undefined, totalSpent: completed ? total : undefined,
+      ...(completed ? {} : { pendingReceipt: false, receiptPhotoUrl: undefined, receiptQrCode: undefined }),
+      updatedAt: now,
+    } : row.domain,
   } : row));
-  await syncWrite({ table: 'lists', action: 'update', entityId: list.id, match: { id: list.id }, payload: { is_completed: completed, completed_at: completed ? now : null, total_spent: completed ? total : null, updated_at: now } });
+  await syncWrite({
+    table: 'lists', action: 'update', entityId: list.id, match: { id: list.id },
+    payload: {
+      is_completed: completed, completed_at: completed ? now : null, total_spent: completed ? total : null,
+      // Ao reabrir, a pendência de nota pertence à compra anterior (já registrada no histórico).
+      ...(completed ? {} : { pending_receipt: false, receipt_photo_url: null, receipt_qr_code: null }),
+      updated_at: now,
+    },
+  });
+  if (!completed && wasCompleted) {
+    // Arquiva o histórico da compra anterior com um id próprio. Assim, finalizar
+    // a lista reaberta cria um novo registro em vez de sobrescrever o antigo.
+    const archivedId = `history-${list.id}-${previousCompletedAt ?? now}`;
+    await syncWrite({
+      table: 'purchase_history', action: 'update', entityId: `history-${list.id}`,
+      match: { id: `history-${list.id}` }, payload: { id: archivedId },
+    });
+  }
 }

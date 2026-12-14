@@ -55,8 +55,8 @@ function CreateListDialog({ listCount, onClose, onCreate, onJoinList, onScanList
       <KeyboardAvoidingView style={styles.keyboardArea} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.panel} accessibilityViewIsModal accessibilityLabel="Nova lista">
           {(!!onScanList || !!onJoinList) && <View style={styles.shortcutRow}>
-            {!!onScanList && <AppButton label="Escanear lista" variant="secondary" icon={<Ionicons name="camera-outline" size={17} color={theme.blue} />} disabled={busy} style={styles.shortcut} textStyle={styles.shortcutText} onPress={() => void run(onScanList)} />}
-            {!!onJoinList && <AppButton label="Lista do Amigo" variant="secondary" icon={<Ionicons name="key-outline" size={17} color={theme.blue} />} disabled={busy} style={styles.shortcut} textStyle={styles.shortcutText} onPress={() => void run(onJoinList)} />}
+            {!!onScanList && <AppButton label="Escanear lista" variant="secondary" icon={<Ionicons name="camera-outline" size={17} color={theme.blueText} />} disabled={busy} style={styles.shortcut} textStyle={styles.shortcutText} onPress={() => void run(onScanList)} />}
+            {!!onJoinList && <AppButton label="Lista do Amigo" variant="secondary" icon={<Ionicons name="key-outline" size={17} color={theme.blueText} />} disabled={busy} style={styles.shortcut} textStyle={styles.shortcutText} onPress={() => void run(onJoinList)} />}
           </View>}
           <TextInput value={name} onChangeText={setName} placeholder={`Ex: ${defaultName}`} placeholderTextColor={theme.placeholder} accessibilityLabel="Nome da nova lista" autoFocus maxLength={80} returnKeyType="done" onSubmitEditing={() => void run(() => onCreate(name.trim() || defaultName))} style={styles.input} />
           <View style={styles.footer}>

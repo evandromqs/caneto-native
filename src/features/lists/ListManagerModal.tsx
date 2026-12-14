@@ -61,7 +61,7 @@ function ListManagerDialog({ lists, activeListId, onClose, onSelectList, onCreat
       return <SurfaceCard key={list.id} style={StyleSheet.flatten([styles.row, active && styles.activeRow]) || undefined}>
         {editing ? <View style={styles.renameRow}>
           <TextInput value={editingName} onChangeText={setEditingName} accessibilityLabel={`Novo nome de ${list.name}`} autoFocus onSubmitEditing={() => rename(list)} maxLength={80} style={styles.renameInput} />
-          <IconButton label="Salvar nome" onPress={() => rename(list)} icon={<Ionicons name="checkmark" size={20} color={theme.blue} />} />
+          <IconButton label="Salvar nome" onPress={() => rename(list)} icon={<Ionicons name="checkmark" size={20} color={theme.blueText} />} />
           <IconButton label="Cancelar edição" onPress={() => setEditingId(null)} icon={<Ionicons name="close" size={20} color={theme.muted} />} />
         </View> : <View style={styles.listRow}>
           <Pressable style={styles.listInfo} accessibilityRole="button" accessibilityLabel={`Abrir ${list.name}`} onPress={() => void run(async () => { await onSelectList(list); onClose(); })}>
@@ -96,6 +96,6 @@ const styles = createThemedStyles(theme => StyleSheet.create({
   createInput: { flex: 1, minWidth: 0, minHeight: 48, borderWidth: 1, borderColor: theme.border, borderRadius: theme.radius.lg, paddingHorizontal: 12, color: theme.ink, backgroundColor: theme.background, fontFamily: theme.font.regular, fontSize: 16 },
   row: { padding: 11, borderRadius: theme.radius.lg, marginBottom: 8 }, activeRow: { borderColor: theme.blue },
   listRow: { flexDirection: 'row', alignItems: 'center' }, listInfo: { flex: 1, minWidth: 0, minHeight: 44, justifyContent: 'center' },
-  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 }, listName: { flexShrink: 1, color: theme.ink, fontFamily: theme.font.bold, fontSize: 16 }, activeName: { color: theme.blue }, activeBadge: { color: theme.blue, backgroundColor: theme.blueSoft, borderRadius: 10, overflow: 'hidden', paddingHorizontal: 7, fontFamily: theme.font.bold, fontSize: 12 },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 }, listName: { flexShrink: 1, color: theme.ink, fontFamily: theme.font.bold, fontSize: 16 }, activeName: { color: theme.blueText }, activeBadge: { color: theme.blueText, backgroundColor: theme.blueSoft, borderRadius: 10, overflow: 'hidden', paddingHorizontal: 7, fontFamily: theme.font.bold, fontSize: 12 },
   renameRow: { flexDirection: 'row', alignItems: 'center' }, renameInput: { flex: 1, minWidth: 0, minHeight: 44, borderWidth: 1, borderColor: theme.blue, borderRadius: 10, paddingHorizontal: 10, color: theme.ink, fontFamily: theme.font.semibold, fontSize: 16 },
 }));

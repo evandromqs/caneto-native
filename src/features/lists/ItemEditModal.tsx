@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -25,6 +25,7 @@ import { recordLocalAiScan } from '../../core/scanner/quota';
 import { applyPriceKey, finalizePriceEntry, formatPriceEntry, priceToDigits, validEan } from '../../core/priceEntry';
 import { CanetoIcon } from '../../ui/CanetoIcon';
 import { createThemedStyles, theme } from '../../ui/theme';
+import { getErrorMessage } from '../../ui/error';
 
 export type ItemChanges = {
   name: string;
@@ -85,6 +86,7 @@ function ItemEditDialog({
 
   // Scanners / Previews
   const [isBarcodeScannerOpen, setIsBarcodeScannerOpen] = useState(false);
+  const barcodeHandledRef = useRef(false);
   const [isLabelPreviewOpen, setIsLabelPreviewOpen] = useState(false);
   const [loadingDetails, setLoadingDetails] = useState(false);
   const [permission, requestPermission] = useCameraPermissions();
@@ -96,6 +98,25 @@ function ItemEditDialog({
     setTimeout(() => setScanToast(null), 3500);
   };
 
+  const launchPicker = async (source: 'camera' | 'library', quality: number) => {
+    try {
+      if (source === 'camera') {
+        const permission = await ImagePicker.requestCameraPermissionsAsync();
+        if (!permission.granted) {
+          Alert.alert('Câmera bloqueada', 'Permita o acesso à câmera nas configurações do Android para tirar a foto.');
+          return null;
+        }
+      }
+      const res = source === 'camera'
+        ? await ImagePicker.launchCameraAsync({ quality, base64: true })
+        : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality, base64: true });
+      return res.canceled ? null : res.assets[0] ?? null;
+    } catch (error) {
+      Alert.alert('Não foi possível abrir a foto', getErrorMessage(error));
+      return null;
+    }
+  };
+
   const handlePickPhoto = () => {
     if (isCompleted) return;
     Alert.alert('Foto do produto', 'Selecione uma opção:', [
@@ -103,19 +124,15 @@ function ItemEditDialog({
       {
         text: 'Tirar foto',
         onPress: async () => {
-          const res = await ImagePicker.launchCameraAsync({ quality: 0.6, base64: true });
-          if (!res.canceled && res.assets[0]?.uri) {
-            setPreviewPhoto(res.assets[0].uri);
-          }
+          const asset = await launchPicker('camera', 0.6);
+          if (asset?.uri) setPreviewPhoto(asset.uri);
         },
       },
       {
         text: 'Escolher da galeria',
         onPress: async () => {
-          const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.6, base64: true });
-          if (!res.canceled && res.assets[0]?.uri) {
-            setPreviewPhoto(res.assets[0].uri);
-          }
+          const asset = await launchPicker('library', 0.6);
+          if (asset?.uri) setPreviewPhoto(asset.uri);
         },
       },
     ]);
@@ -167,8 +184,7 @@ function ItemEditDialog({
       {
         text: 'Tirar foto da etiqueta',
         onPress: async () => {
-          const res = await ImagePicker.launchCameraAsync({ quality: 0.65, base64: true });
-          const asset = !res.canceled ? res.assets[0] : undefined;
+          const asset = await launchPicker('camera', 0.65);
           if (asset?.uri) {
             setLabelPhoto(asset.base64 ? `data:image/jpeg;base64,${asset.base64}` : asset.uri);
             void analyzeCapturedLabel(asset.base64);
@@ -178,8 +194,7 @@ function ItemEditDialog({
       {
         text: 'Escolher da galeria',
         onPress: async () => {
-          const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.65, base64: true });
-          const asset = !res.canceled ? res.assets[0] : undefined;
+          const asset = await launchPicker('library', 0.65);
           if (asset?.uri) {
             setLabelPhoto(asset.base64 ? `data:image/jpeg;base64,${asset.base64}` : asset.uri);
             void analyzeCapturedLabel(asset.base64);
@@ -232,6 +247,7 @@ function ItemEditDialog({
       }
     }
     setIsKeypadOpen(false);
+    barcodeHandledRef.current = false;
     setIsBarcodeScannerOpen(true);
   };
 
@@ -317,7 +333,7 @@ function ItemEditDialog({
           {/* Header */}
           <View style={styles.header}>
             <View style={styles.headerIcon}>
-              <Ionicons name="create-outline" size={20} color={theme.blue} />
+              <Ionicons name="create-outline" size={20} color={theme.blueText} />
             </View>
             <View style={styles.heading}>
               <Text style={styles.title} numberOfLines={1}>Editar produto</Text>
@@ -344,14 +360,14 @@ function ItemEditDialog({
                   <Image source={{ uri: previewPhoto }} style={styles.photoImage} resizeMode="cover" />
                 ) : (
                   <View style={styles.photoFallback}>
-                    <CanetoIcon name={category || 'package'} size={46} color={theme.blue} />
+                    <CanetoIcon name={category || 'package'} size={46} color={theme.blueText} />
                   </View>
                 )}
 
                 {!isCompleted && (
                   <View style={styles.photoOverlayActions}>
                     <Pressable style={styles.photoActionBtn} onPress={handlePickPhoto}>
-                      <Ionicons name="camera-outline" size={16} color={theme.blue} />
+                      <Ionicons name="camera-outline" size={16} color={theme.blueText} />
                       <Text style={styles.photoActionText}>{previewPhoto ? 'Trocar foto' : 'Adicionar foto'}</Text>
                     </Pressable>
                     {!!previewPhoto && (
@@ -444,7 +460,7 @@ function ItemEditDialog({
                   disabled={isCompleted}
                   accessibilityLabel="Abrir teclado numérico"
                 >
-                  <Ionicons name="calculator-outline" size={17} color={theme.blue} />
+                  <Ionicons name="calculator-outline" size={17} color={theme.blueText} />
                 </Pressable>
 
                 {/* Miniatura ou Botão Câmera Etiqueta */}
@@ -508,7 +524,7 @@ function ItemEditDialog({
                   {/* Código de barras & Marca */}
                   <View style={styles.formGroup}>
                     <View style={styles.fieldTitleRow}>
-                      <Ionicons name="barcode-outline" size={14} color={theme.blue} />
+                      <Ionicons name="barcode-outline" size={14} color={theme.blueText} />
                       <Text style={styles.subLabel}>Código de barras</Text>
                     </View>
                     <View style={styles.barcodeField}>
@@ -518,7 +534,7 @@ function ItemEditDialog({
                         </Text>
                       </Pressable>
                       <Pressable style={styles.barcodeCalcBtn} onPress={() => openKeypad('barcode')}>
-                        <Ionicons name="calculator-outline" size={17} color={theme.blue} />
+                        <Ionicons name="calculator-outline" size={17} color={theme.blueText} />
                       </Pressable>
                       <Pressable style={styles.barcodeScanBtn} onPress={() => void openBarcodeScanner()}>
                         <Ionicons name="barcode-outline" size={18} color="#FFFFFF" />
@@ -528,7 +544,7 @@ function ItemEditDialog({
 
                   <View style={styles.formGroup}>
                     <View style={styles.fieldTitleRow}>
-                      <Ionicons name="pricetag-outline" size={14} color={theme.blue} />
+                      <Ionicons name="pricetag-outline" size={14} color={theme.blueText} />
                       <Text style={styles.subLabel}>Marca</Text>
                     </View>
                     <TextInput
@@ -557,7 +573,7 @@ function ItemEditDialog({
                     onPress={() => void fetchProductDetails(ean)}
                   >
                     {loadingDetails ? (
-                      <ActivityIndicator size="small" color={theme.blue} />
+                      <ActivityIndicator size="small" color={theme.blueText} />
                     ) : (
                       <Text style={styles.consultButtonText}>Consultar detalhes do produto</Text>
                     )}
@@ -636,7 +652,7 @@ function ItemEditDialog({
                       }
                     }}
                   >
-                    <Ionicons name={keypadMode === 'price' ? 'camera-outline' : 'barcode-outline'} size={17} color={theme.blue} />
+                    <Ionicons name={keypadMode === 'price' ? 'camera-outline' : 'barcode-outline'} size={17} color={theme.blueText} />
                     <Text style={styles.keypadCameraText}>
                       {keypadMode === 'price' ? 'Capturar Etiqueta' : 'Escanear código'}
                     </Text>
@@ -684,7 +700,8 @@ function ItemEditDialog({
                   }}
                   onBarcodeScanned={result => {
                     const scanned = result.data?.trim();
-                    if (scanned) {
+                    if (scanned && !barcodeHandledRef.current) {
+                      barcodeHandledRef.current = true;
                       setEan(scanned);
                       setIsBarcodeScannerOpen(false);
                       showToast(`EAN lido: ${scanned}`);
@@ -878,7 +895,7 @@ const styles = createThemedStyles(theme => StyleSheet.create({
     shadowRadius: 3,
     elevation: 2,
   },
-  photoActionText: { color: theme.blue, fontFamily: theme.font.bold, fontSize: 12 },
+  photoActionText: { color: theme.blueText, fontFamily: theme.font.bold, fontSize: 12 },
   photoRemoveBtn: {
     minHeight: 38,
     paddingHorizontal: 12,
@@ -1069,7 +1086,7 @@ const styles = createThemedStyles(theme => StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 12,
   },
-  consultButtonText: { color: theme.blue, fontFamily: theme.font.bold, fontSize: 13 },
+  consultButtonText: { color: theme.blueText, fontFamily: theme.font.bold, fontSize: 13 },
   errorMessage: { color: theme.danger, fontFamily: theme.font.semibold, fontSize: 12 },
   footer: {
     borderTopWidth: 1,
@@ -1134,7 +1151,7 @@ const styles = createThemedStyles(theme => StyleSheet.create({
   },
   keypadHeader: { alignItems: 'center', gap: 4 },
   keypadModeTitle: { color: theme.ink, fontFamily: theme.font.bold, fontSize: 15 },
-  keypadDisplayValue: { color: theme.blue, fontFamily: theme.font.bold, fontSize: 26 },
+  keypadDisplayValue: { color: theme.blueText, fontFamily: theme.font.bold, fontSize: 26 },
   keypadGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -1172,7 +1189,7 @@ const styles = createThemedStyles(theme => StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
   },
-  keypadCameraText: { color: theme.blue, fontFamily: theme.font.bold, fontSize: 13 },
+  keypadCameraText: { color: theme.blueText, fontFamily: theme.font.bold, fontSize: 13 },
   keypadBottomRow: {
     flexDirection: 'row',
     gap: 10,

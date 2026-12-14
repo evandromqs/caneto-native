@@ -388,8 +388,14 @@ export async function declineListInvitation(userId: string, invitationId: string
 }
 
 export async function removeFriendship(userId: string, friendshipId: string): Promise<void> {
-  const { error } = await supabase.from('friends').delete().eq('id', friendshipId);
+  const row = await getFriendshipForAction(userId, friendshipId);
+  if (row.user_id !== userId && row.friend_id !== userId) {
+    throw new Error('Esta amizade não pode ser removida por você.');
+  }
+  const { data, error } = await supabase.from('friendships').delete()
+    .eq('id', friendshipId).select('id').maybeSingle();
   if (error) throw error;
+  if (!data) throw new Error('Não foi possível remover a amizade. Atualize a lista.');
 }
 
 export async function shareListWithFriend(

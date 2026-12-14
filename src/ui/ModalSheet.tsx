@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { createThemedStyles, theme } from './theme';
@@ -17,12 +17,27 @@ type Props = {
   hideCloseButton?: boolean;
   centerTitle?: boolean;
   testID?: string;
+  /** Quando false, tocar fora da janela não a fecha (útil em fluxos com várias etapas). */
+  dismissOnBackdrop?: boolean;
 };
 
-export function ModalSheet({ visible, title, subtitle, onClose, children, footer, headerIcon, hideCloseButton = false, centerTitle = false, testID }: Props) {
+/** No Android edge-to-edge a janela não encolhe com o teclado; medimos a altura dele. */
+function useAndroidKeyboardHeight(active: boolean): number {
+  const [height, setHeight] = useState(0);
+  useEffect(() => {
+    if (Platform.OS !== 'android' || !active) { setHeight(0); return; }
+    const show = Keyboard.addListener('keyboardDidShow', event => setHeight(event.endCoordinates.height));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setHeight(0));
+    return () => { show.remove(); hide.remove(); };
+  }, [active]);
+  return height;
+}
+
+export function ModalSheet({ visible, title, subtitle, onClose, children, footer, headerIcon, hideCloseButton = false, centerTitle = false, testID, dismissOnBackdrop = true }: Props) {
+  const keyboardHeight = useAndroidKeyboardHeight(visible);
   return <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
-    <SafeAreaView style={styles.overlay} edges={['top', 'bottom', 'left', 'right']}>
-      <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="Fechar janela" />
+    <SafeAreaView style={[styles.overlay, keyboardHeight > 0 && { paddingBottom: keyboardHeight + 12 }]} edges={['top', 'bottom', 'left', 'right']}>
+      <Pressable style={StyleSheet.absoluteFill} onPress={dismissOnBackdrop ? onClose : undefined} accessibilityRole="button" accessibilityLabel="Fechar janela" />
       <KeyboardAvoidingView style={styles.keyboardArea} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.sheet} accessibilityViewIsModal accessibilityLabel={title} testID={testID}>
           <View style={[styles.header, centerTitle && { justifyContent: 'center' }]}>

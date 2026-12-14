@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { getErrorMessage } from '../../ui/error';
 import type { ShoppingList } from '../../core/models/caneto';
 import type { SocialFriend } from './SocialScreen';
 import { supabase } from '../../supabase';
@@ -91,9 +92,12 @@ export function FriendDetailsModal({
           text: 'Remover',
           style: 'destructive',
           onPress: async () => {
-            if (onRemoveFriend) {
+            if (!onRemoveFriend) return;
+            try {
               await onRemoveFriend(friend);
               onClose();
+            } catch (error) {
+              Alert.alert('Não foi possível remover', getErrorMessage(error));
             }
           },
         },
@@ -195,7 +199,7 @@ export function FriendDetailsModal({
               sharedLists.length === 0 ? (
                 <View style={styles.emptyContainer}>
                   <View style={styles.emptyIcon}>
-                    <Ionicons name="share-social-outline" size={28} color={theme.blue} />
+                    <Ionicons name="share-social-outline" size={28} color={theme.blueText} />
                   </View>
                   <Text style={styles.emptyTitle}>Nenhuma lista compartilhada</Text>
                   <Text style={styles.emptySubtitle}>
@@ -215,7 +219,7 @@ export function FriendDetailsModal({
                     >
                       <View style={styles.listCardLeft}>
                         <View style={styles.listIcon}>
-                          <CanetoIcon name="cart" size={18} color={theme.blue} />
+                          <CanetoIcon name="cart" size={18} color={theme.blueText} />
                         </View>
                         <View>
                           <Text style={styles.listName}>{l.name}</Text>
@@ -242,7 +246,7 @@ export function FriendDetailsModal({
                     <View key={l.id} style={styles.shareRow}>
                       <View style={styles.listCardLeft}>
                         <View style={styles.listIcon}>
-                          <CanetoIcon name="cart" size={18} color={theme.blue} />
+                          <CanetoIcon name="cart" size={18} color={theme.blueText} />
                         </View>
                         <View>
                           <Text style={styles.listName}>{l.name}</Text>
@@ -328,7 +332,7 @@ const styles = createThemedStyles(theme =>
     },
     avatarEmoji: {
       fontSize: 24,
-      color: theme.blue,
+      color: theme.blueText,
       fontFamily: theme.font.bold,
     },
     onlineBadge: {
@@ -401,7 +405,7 @@ const styles = createThemedStyles(theme =>
       fontSize: 12,
     },
     segmentTextActive: {
-      color: theme.blue,
+      color: theme.blueText,
       fontFamily: theme.font.bold,
     },
     body: {

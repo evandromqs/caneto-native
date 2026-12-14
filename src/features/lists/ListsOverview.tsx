@@ -11,6 +11,7 @@ import { createThemedStyles, theme } from '../../ui/theme';
 import { listMetrics, selectVisibleLists, type ListsSortBy, type ListsSubTab } from './selectors';
 import { CreateListModal } from './CreateListModal';
 import { getErrorMessage } from '../../ui/error';
+import { formatBRL, paymentMethodLabel } from '../../core/format';
 
 type MaybePromise = void | Promise<void>;
 
@@ -122,7 +123,7 @@ function ListCard({ list, ownerName, active, onPress, onOptions }: { list: Shopp
   const store = list.storeName?.split(/\s+[-–—]\s+|\s*,\s*/)[0].trim();
   const date = new Date(list.updatedAt || list.createdAt).toLocaleDateString('pt-BR');
   const total = list.isCompleted && list.totalSpent !== undefined ? list.totalSpent : estimatedTotal;
-  const paymentLabel = list.paymentMethod ? list.paymentMethod.charAt(0).toUpperCase() + list.paymentMethod.slice(1) : '';
+  const paymentLabel = paymentMethodLabel(list.paymentMethod, '');
   return <SurfaceCard style={StyleSheet.flatten([styles.card, list.isCompleted && styles.completedCard, active && styles.activeCard]) || undefined}>
     <View style={styles.cardTop}>
       <Pressable style={styles.cardMain} onPress={onPress} accessibilityRole="button" accessibilityLabel={`Abrir lista ${list.name}`}>
@@ -139,7 +140,7 @@ function ListCard({ list, ownerName, active, onPress, onOptions }: { list: Shopp
       <View style={styles.metrics}><AppText style={styles.metricText}>{checkedItems} de {totalItems} itens comprados</AppText><AppText style={styles.percent}>{progress}%</AppText></View>
       <View style={styles.progressTrack}><View style={[styles.progressFill, { width: `${progress}%` }]} /></View>
       <View style={styles.cardBottom}>
-        {total > 0 ? <AppText style={styles.totalLabel}>{list.isCompleted ? 'Total Pago: ' : 'Previsto: '}<AppText style={styles.totalValue}>R$ {total.toFixed(2)}</AppText></AppText> : <View />}
+        {total > 0 ? <AppText style={styles.totalLabel}>{list.isCompleted ? 'Total Pago: ' : 'Previsto: '}<AppText style={styles.totalValue}>{formatBRL(total)}</AppText></AppText> : <View />}
         {list.isCompleted && <View style={styles.finishedPill}><Ionicons name="checkmark-circle" size={15} color={theme.success} /><AppText style={styles.finishedText}>Finalizada{paymentLabel ? ` · ${paymentLabel}` : ''}</AppText>{!!list.receiptPhotoUrl && <Ionicons name="receipt-outline" size={13} color={theme.success} />}{!!list.receiptQrCode && <Ionicons name="qr-code-outline" size={13} color={theme.success} />}</View>}
       </View>
       {accessed && <View style={styles.ownerRow}><Ionicons name="link-outline" size={13} color={theme.blueLight} /><AppText tone="caption">Criado por <AppText style={styles.ownerName}>{ownerName || 'outro usuário'}</AppText></AppText></View>}

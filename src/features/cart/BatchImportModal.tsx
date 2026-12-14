@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Alert,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -14,6 +15,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { categoryFor, parseQuickItemInput, type ParsedItemInput } from '../../core/categories';
 import { CanetoIcon } from '../../ui/CanetoIcon';
 import { createThemedStyles, theme } from '../../ui/theme';
+import { getErrorMessage } from '../../ui/error';
+import { formatBRL } from '../../core/format';
 
 interface BatchImportModalProps {
   visible: boolean;
@@ -31,7 +34,7 @@ export function BatchImportModal({
 
   const lines = useMemo(() => {
     return rawText
-      .split(/\n|,/)
+      .split(/\r?\n|;|,(?!\d)/)
       .map(line => line.trim())
       .filter(line => line.length > 0);
   }, [rawText]);
@@ -49,6 +52,8 @@ export function BatchImportModal({
       await onImportItems(parsedItems);
       setRawText('');
       onClose();
+    } catch (error) {
+      Alert.alert('Não foi possível importar', getErrorMessage(error));
     } finally {
       setBusy(false);
     }
@@ -77,7 +82,7 @@ export function BatchImportModal({
             {/* Header */}
             <View style={styles.header}>
               <View style={styles.headerIcon}>
-                <Ionicons name="clipboard-outline" size={20} color={theme.blue} />
+                <Ionicons name="clipboard-outline" size={20} color={theme.blueText} />
               </View>
               <View style={styles.headerTextContainer}>
                 <Text style={styles.title}>Colar Lista Completa</Text>
@@ -150,7 +155,7 @@ export function BatchImportModal({
                               <Text style={styles.previewItemMeta}>
                                 {item.quantity} {item.unit}
                                 {item.price != null &&
-                                  ` · R$ ${item.price.toFixed(2).replace('.', ',')}`}
+                                  ` · ${formatBRL(item.price)}`}
                               </Text>
                             </View>
                           </View>
@@ -323,7 +328,7 @@ const styles = createThemedStyles(theme =>
       borderRadius: 12,
     },
     badgeCountText: {
-      color: theme.blue,
+      color: theme.blueText,
       fontFamily: theme.font.bold,
       fontSize: 11,
     },
