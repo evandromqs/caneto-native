@@ -7,7 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import type { ShoppingItem, ShoppingList } from '../../core/models/caneto';
 import { CanetoIcon } from '../../ui/CanetoIcon';
 import { AppText } from '../../ui/primitives';
-import { createThemedStyles, theme } from '../../ui/theme';
+import { createThemedStyles, isDarkTheme, theme } from '../../ui/theme';
 import { UndoDeleteToast } from '../../ui/UndoDeleteToast';
 import { getErrorMessage } from '../../ui/error';
 import { CATEGORIES, categoryFor, parseQuickItemInput } from '../../core/categories';
@@ -91,14 +91,9 @@ type Props = {
   showCategoryHeaders?: boolean;
   sortByCategory?: boolean;
   onReopen?: () => void | Promise<void>;
-  trashCount?: number;
-  onOpenTrash?: () => void;
   deletedToastItem?: ShoppingItem | null;
   onUndoDelete?: (item: ShoppingItem) => void;
   onDismissDeleteToast?: (item: ShoppingItem) => void;
-  onOpenBatchImport?: () => void;
-  onUncheckAll?: () => void | Promise<void>;
-  onClearPurchased?: () => void | Promise<void>;
   onFinish?: () => void;
   onAttachReceipt?: () => void;
   checkboxStyle?: CheckboxStyle;
@@ -123,14 +118,9 @@ export function ShoppingListScreen({
   showCategoryHeaders = false,
   sortByCategory = false,
   onReopen,
-  trashCount,
-  onOpenTrash,
   deletedToastItem,
   onUndoDelete,
   onDismissDeleteToast,
-  onOpenBatchImport,
-  onUncheckAll,
-  onClearPurchased,
   onFinish,
   onAttachReceipt,
   checkboxStyle = 'circle',
@@ -225,22 +215,6 @@ export function ShoppingListScreen({
     : pendingRows;
   const allInCart = !search.trim() && list.items.length > 0 && pending.length === 0;
 
-  const confirmClearPurchased = () => {
-    if (!onClearPurchased || !purchased.length) return;
-    Alert.alert(
-      'Limpar comprados',
-      `Mover ${purchased.length} ${purchased.length === 1 ? 'item comprado' : 'itens comprados'} para a lixeira? Você pode restaurar depois.`,
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        { text: 'Limpar', style: 'destructive', onPress: () => { void Promise.resolve(onClearPurchased()).catch(error => Alert.alert('Não foi possível limpar', getErrorMessage(error))); } },
-      ],
-    );
-  };
-
-  const runUncheckAll = () => {
-    if (!onUncheckAll) return;
-    void Promise.resolve(onUncheckAll()).catch(error => Alert.alert('Não foi possível desmarcar', getErrorMessage(error)));
-  };
   const estimatedTotal = list.items.reduce((sum, item) => sum + (item.price ?? 0) * item.quantity, 0);
   const referenceTotal = list.detectedItemsTotal ?? estimatedTotal;
   const pendingReceipt = list.isCompleted && (list.pendingReceipt || (!list.receiptPhotoUrl && !list.receiptQrCode && !list.receiptKey));
@@ -292,6 +266,11 @@ export function ShoppingListScreen({
         <Ionicons name="ellipsis-vertical" size={20} color={theme.ink} />
       </Pressable>
     </View>
+
+    {/* Resumo fixo + barra de progresso da lista, igual ao web app */}
+    {!list.isCompleted && list.items.length > 0 && (
+      <ListProgressHeader items={list.items} budget={list.budget} />
+    )}
 
     <FlatList
       data={rows}
@@ -352,43 +331,6 @@ export function ShoppingListScreen({
           <Pressable accessibilityRole="button" accessibilityState={{ expanded: receiptExpanded }} accessibilityLabel="Nota fiscal" onPress={() => setReceiptExpanded(value => !value)} style={styles.receiptHeader}><View style={styles.receiptTitleRow}><Ionicons name="receipt-outline" size={18} color={theme.blueLight} /><AppText style={styles.receiptTitle}>Nota fiscal</AppText></View><AppText tone="caption">{list.completedAt ? new Date(list.completedAt).toLocaleDateString('pt-BR') : 'Ver comprovante'}</AppText><Ionicons name={receiptExpanded ? 'chevron-up' : 'chevron-down'} size={18} color={theme.muted} /></Pressable>
           {receiptExpanded && <View style={styles.receiptBody}>{!!list.receiptPhotoUrl && <Image source={{ uri: list.receiptPhotoUrl }} style={styles.receiptImage} resizeMode="contain" accessibilityLabel="Foto da nota fiscal" />}{!!list.receiptQrCode && <AppText tone="caption" selectable>QR da nota: {list.receiptQrCode}</AppText>}</View>}
         </View>}
-        {!list.isCompleted && (list.items.length > 0 || (!readOnly && (!!onOpenBatchImport || (trashCount ?? 0) > 0))) && (
-          <View style={styles.marketBar}>
-            <View style={styles.marketBarCounts}>
-              {list.items.length > 0 && <Text style={styles.marketCountText}>
-                <Text style={styles.boldText}>{list.items.length - list.items.filter(item => item.checked).length}</Text> pendentes · <Text style={styles.boldText}>{list.items.filter(item => item.checked).length}</Text> no carrinho
-              </Text>}
-            </View>
-            {!readOnly && (
-              <View style={styles.marketBarActions}>
-                {!!onOpenBatchImport && (
-                  <Pressable style={styles.marketPill} onPress={onOpenBatchImport} accessibilityRole="button" accessibilityLabel="Colar lista de itens" hitSlop={6}>
-                    <Ionicons name="clipboard-outline" size={13} color={theme.blueLight} />
-                    <Text style={styles.marketPillText}>Colar</Text>
-                  </Pressable>
-                )}
-                {purchased.length > 0 && !search && !!onUncheckAll && (
-                  <Pressable style={styles.marketPill} onPress={runUncheckAll} accessibilityRole="button" accessibilityLabel="Desmarcar todos os itens" hitSlop={6}>
-                    <Ionicons name="refresh-outline" size={13} color={theme.blueLight} />
-                    <Text style={styles.marketPillText}>Desmarcar</Text>
-                  </Pressable>
-                )}
-                {purchased.length > 0 && !search && !!onClearPurchased && (
-                  <Pressable style={[styles.marketPill, styles.marketPillDanger]} onPress={confirmClearPurchased} accessibilityRole="button" accessibilityLabel="Mover itens comprados para a lixeira" hitSlop={6}>
-                    <Ionicons name="trash-outline" size={13} color={theme.danger} />
-                    <Text style={[styles.marketPillText, styles.marketPillDangerText]}>Limpar</Text>
-                  </Pressable>
-                )}
-                {!!onOpenTrash && (trashCount ?? 0) > 0 && (
-                  <Pressable style={styles.marketPill} onPress={onOpenTrash} accessibilityRole="button" accessibilityLabel={`Abrir lixeira com ${trashCount} itens`} hitSlop={6}>
-                    <Ionicons name="archive-outline" size={13} color={theme.blueLight} />
-                    <Text style={styles.marketPillText}>{trashCount}</Text>
-                  </Pressable>
-                )}
-              </View>
-            )}
-          </View>
-        )}
       </>}
       ListEmptyComponent={<View style={styles.empty}>
         <View style={styles.emptyIcon}>
@@ -479,9 +421,9 @@ export function ShoppingListScreen({
           </ScrollView>
         )}
         {!!onFinish && list.items.length > 0 && list.items.every(item => item.checked) && (
-          <Pressable style={styles.finishButton} onPress={onFinish} accessibilityRole="button" accessibilityLabel={`Finalizar compra de ${list.name}`}>
-            <Ionicons name="checkmark-done-outline" size={20} color="white" />
-            <Text style={styles.finishText}>Finalizar compra</Text>
+          <Pressable style={styles.finishButton} onPress={onFinish} accessibilityRole="button" accessibilityLabel={`Finalizar lista ${list.name}`}>
+            <Ionicons name="sparkles" size={16} color="white" />
+            <Text style={styles.finishText}>Finalizar lista</Text>
           </Pressable>
         )}
       </View>
@@ -698,6 +640,62 @@ function ItemCard({
   </Pressable>;
 }
 
+/**
+ * Topo da lista em edição, igual ao web app: "Itens marcados/total", teto (se houver),
+ * total no carrinho e a barra de progresso que enche conforme os itens são marcados.
+ */
+function ListProgressHeader({ items, budget }: { items: ShoppingItem[]; budget?: number }) {
+  const total = items.length;
+  const checked = items.filter(item => item.checked);
+  const progress = total > 0 ? Math.round((checked.length / total) * 100) : 0;
+  const hasPrices = items.some(item => item.price != null && item.price > 0);
+  const totalInCart = checked.reduce((sum, item) => sum + (item.price ? item.price * item.quantity : 0), 0);
+  const hasBudget = budget != null && budget > 0;
+  const overBudget = hasBudget && totalInCart > budget;
+  const nearBudget = hasBudget && !overBudget && totalInCart >= budget * 0.8;
+
+  const width = useRef(new Animated.Value(progress)).current;
+  useEffect(() => {
+    Animated.timing(width, { toValue: progress, duration: 300, useNativeDriver: false }).start();
+  }, [progress, width]);
+
+  return (
+    <View style={styles.progressHeader}>
+      <View style={styles.progressMetrics}>
+        <View style={styles.progressMetric}>
+          <Text style={styles.progressLabel}>Itens</Text>
+          <Text style={styles.progressValue}>{checked.length}/{total}</Text>
+        </View>
+        {hasBudget && (
+          <View style={styles.progressMetric}>
+            <Text style={styles.budgetLabel}>Teto</Text>
+            <Text style={[styles.budgetBadge, overBudget ? styles.budgetOver : nearBudget ? styles.budgetNear : styles.budgetOk]}>{currency(budget)}</Text>
+          </View>
+        )}
+        <View style={styles.progressMetric}>
+          <Text style={styles.progressLabel}>Carrinho</Text>
+          <Text style={[styles.progressValue, overBudget && styles.progressValueOver]} numberOfLines={1}>{currency(hasPrices && checked.length > 0 ? totalInCart : 0)}</Text>
+        </View>
+      </View>
+      <View
+        style={styles.progressTrack}
+        accessible
+        accessibilityRole="progressbar"
+        accessibilityLabel="Progresso da lista"
+        accessibilityValue={{ min: 0, max: 100, now: progress, text: `${checked.length} de ${total} itens marcados` }}
+      >
+        <Animated.View
+          style={[
+            styles.progressFill,
+            overBudget ? styles.progressFillOver : nearBudget ? styles.progressFillNear : null,
+            { width: width.interpolate({ inputRange: [0, 100], outputRange: ['0%', '100%'] }) },
+          ]}
+        />
+      </View>
+    </View>
+  );
+}
+
 const styles = createThemedStyles(theme => StyleSheet.create({
   root: { flex: 1, backgroundColor: theme.background }, flex: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingHorizontal: 16, paddingVertical: 10, backgroundColor: theme.surface, borderBottomWidth: 1, borderBottomColor: theme.border },
@@ -720,21 +718,27 @@ const styles = createThemedStyles(theme => StyleSheet.create({
   content: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 24, gap: 10 },
   search: { height: 46, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 14, marginBottom: 2, borderWidth: 1, borderColor: theme.borderStrong, borderRadius: 14, backgroundColor: theme.surface },
   searchInput: { flex: 1, color: theme.ink, fontFamily: theme.font.semibold, fontSize: 16 },
-  marketBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 8, paddingHorizontal: 4 },
-  marketBarCounts: { flex: 1 },
-  marketCountText: { color: theme.muted, fontFamily: theme.font.regular, fontSize: 13 },
-  boldText: { color: theme.ink, fontFamily: theme.font.bold },
-  marketBarActions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  marketPill: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: theme.blueSoft, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 10, minHeight: 32 },
-  marketPillText: { color: theme.blueLight, fontFamily: theme.font.semibold, fontSize: 12 },
-  marketPillDanger: { backgroundColor: theme.dangerSoft },
-  marketPillDangerText: { color: theme.danger },
   finishFooterWrap: { paddingHorizontal: 16, paddingBottom: 8, alignItems: 'center', gap: 8 },
   cartFooterButton: { width: '100%', minHeight: 50, borderWidth: 1, borderColor: theme.borderStrong, backgroundColor: theme.surface, borderRadius: 16, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   cartItemsScroll: { width: '100%', maxHeight: 220 },
   cartItemsList: { gap: 8 },
-  finishButton: { width: '70%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: theme.blue, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 13, elevation: 4 },
-  finishText: { color: 'white', fontFamily: theme.font.bold, fontSize: 15 },
+  finishButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: theme.blue, borderRadius: 999, paddingHorizontal: 20, paddingVertical: 10, elevation: 8, shadowColor: theme.blue, shadowOpacity: 0.25, shadowRadius: 12, shadowOffset: { width: 0, height: 6 } },
+  finishText: { color: 'white', fontFamily: theme.font.bold, fontSize: 14 },
+  progressHeader: { backgroundColor: theme.surface, borderBottomWidth: 1, borderBottomColor: theme.border },
+  progressMetrics: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingHorizontal: 16, paddingVertical: 8 },
+  progressMetric: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
+  progressLabel: { color: theme.ink, fontFamily: theme.font.bold, fontSize: 15 },
+  progressValue: { color: theme.blueText, fontFamily: theme.font.extrabold, fontSize: 15 },
+  budgetLabel: { color: theme.ink, fontFamily: theme.font.bold, fontSize: 13 },
+  budgetBadge: { fontFamily: theme.font.extrabold, fontSize: 13, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, borderWidth: 1, overflow: 'hidden' },
+  budgetOk: { color: theme.success, backgroundColor: theme.successSoft, borderColor: theme.success },
+  budgetNear: { color: theme.warning, backgroundColor: theme.warningSoft, borderColor: theme.warning },
+  budgetOver: { color: theme.danger, backgroundColor: theme.dangerSoft, borderColor: theme.danger },
+  progressValueOver: { color: theme.danger },
+  progressTrack: { height: 6, width: '100%', overflow: 'hidden', backgroundColor: isDarkTheme() ? 'rgba(56, 107, 246, 0.20)' : 'rgba(9, 67, 241, 0.15)' },
+  progressFill: { height: '100%', minWidth: 6, backgroundColor: isDarkTheme() ? '#386BF6' : theme.blue },
+  progressFillNear: { backgroundColor: theme.warning },
+  progressFillOver: { backgroundColor: theme.danger },
   pendingAction: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, backgroundColor: theme.blue, borderRadius: 12, paddingVertical: 11, paddingHorizontal: 14, marginTop: 10, alignSelf: 'stretch' },
   pendingActionText: { color: 'white', fontFamily: theme.font.bold, fontSize: 13 },
   completed: { backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, borderRadius: 18, padding: 16, gap: 12, marginTop: 6, marginBottom: 4 },

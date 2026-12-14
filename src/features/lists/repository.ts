@@ -114,22 +114,6 @@ export async function removeItem(item: Item) {
   await syncWrite({ table: 'lists', action: 'update', entityId: item.list_id, match: { id: item.list_id }, payload: { updated_at: now } });
 }
 
-export async function uncheckAllItems(listId: string, items: Item[]) {
-  const now = Date.now();
-  patchLists(lists => lists.map(list => list.id === listId ? {
-    ...list,
-    updated_at: now,
-    items: list.items.map(i => ({ ...i, checked: false, checked_at: null })),
-  } : list));
-
-  for (const item of items) {
-    if (item.checked) {
-      await syncWrite({ table: 'items', action: 'update', entityId: item.id, match: { id: item.id }, payload: { checked: false, checked_at: null, updated_at: now } });
-    }
-  }
-  await syncWrite({ table: 'lists', action: 'update', entityId: listId, match: { id: listId }, payload: { updated_at: now } });
-}
-
 export async function addBatchItems(
   userId: string,
   listId: string,

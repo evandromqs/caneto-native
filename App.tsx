@@ -10,7 +10,7 @@ import { setHapticsEnabled, triggerHaptic } from './src/core/device/haptics';
 import { playSound, setSoundEnabled, SoundEngine } from './src/core/device/sounds';
 import { NewListModal, ItemEditModal } from './src/features/lists/ListModals';
 import { ListEditModal } from './src/features/lists/ListEditModal';
-import { addBatchItems, duplicateList, mergeListsData, removeList, renameList, saveItemChanges, setListCompleted, uncheckAllItems } from './src/features/lists/repository';
+import { addBatchItems, duplicateList, mergeListsData, removeList, renameList, saveItemChanges, setListCompleted } from './src/features/lists/repository';
 import { JoinListModal, ShareListModal } from './src/features/sharing/SharingModals';
 import { joinListByCode } from './src/features/sharing/repository';
 import { ProfileModal } from './src/features/profile/ProfileModal';
@@ -23,7 +23,6 @@ import type { DeletedShoppingItem, Profile, Purchase, ShoppingItem, ShoppingList
 import { canetoData } from './src/core/data/supabaseAdapter';
 import { AccountAuthActions } from './src/features/account/AccountAuthActions';
 import { ShoppingListScreen } from './src/features/cart/ShoppingListScreen';
-import { BatchImportModal } from './src/features/cart/BatchImportModal';
 import { CanetoIcon } from './src/ui/CanetoIcon';
 import { SocialScreen, type SocialFriend, type SocialInvitation, type SocialSearchResult } from './src/features/social/SocialScreen';
 import { FriendDetailsModal } from './src/features/social/FriendDetailsModal';
@@ -50,7 +49,7 @@ import type { ProductSuggestion } from './src/features/products/search';
 import type { SettingsPreferences } from './src/features/settings/SettingsScreen';
 import { updatePreferences } from './src/features/account/profile';
 import { TrashModal } from './src/features/cart/TrashModal';
-import { addTrashItem, clearTrash, deleteItemFromDatabase, getValidTrash, movePurchasedItemsToTrash, removeTrashItem, restoreItemToDatabase } from './src/features/cart/trashRepository';
+import { addTrashItem, clearTrash, deleteItemFromDatabase, getValidTrash, removeTrashItem, restoreItemToDatabase } from './src/features/cart/trashRepository';
 import { getErrorMessage } from './src/ui/error';
 import { checkAndApplyOnlineUpdate, CURRENT_APP_VERSION, CURRENT_OTA_UPDATE, IS_EXPO_GO } from './src/features/updater/updaterService';
 import { ScannerModal } from './src/features/capture/ScannerModal';
@@ -104,7 +103,6 @@ export default function App() {
   const [scannerOpen, setScannerOpen] = useState(false);
   const [scanningItem, setScanningItem] = useState<ShoppingItem | null>(null);
   const [receiptAttachOpen, setReceiptAttachOpen] = useState(false);
-  const [batchImportOpen, setBatchImportOpen] = useState(false);
   const [changelogOpen, setChangelogOpen] = useState(false);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
   const [onboardingRequired, setOnboardingRequired] = useState(false);
@@ -354,7 +352,6 @@ export default function App() {
   useEffect(() => {
     if (Platform.OS !== 'android' || !session) return;
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (batchImportOpen) { setBatchImportOpen(false); return true; }
       if (changelogOpen) { setChangelogOpen(false); return true; }
       if (onboardingOpen) { if (!onboardingRequired) setOnboardingOpen(false); return true; }
       if (statsOpen) { setStatsOpen(false); return true; }
@@ -366,7 +363,7 @@ export default function App() {
       return false;
     });
     return () => subscription.remove();
-  }, [session, modal, selectedId, lists, tab, batchImportOpen, changelogOpen, onboardingOpen, statsOpen, selectedFriend, feedbackOpen]);
+  }, [session, modal, selectedId, lists, tab, changelogOpen, onboardingOpen, statsOpen, selectedFriend, feedbackOpen]);
 
   function leaveSelectedList() {
     if (pendingDeletedItemRef.current) void handleCommitDelete(pendingDeletedItemRef.current.item);
@@ -549,24 +546,9 @@ export default function App() {
       setScannerOpen(true);
     }}
     onRefresh={() => refresh(session.user.id)}
-    trashCount={trashItems.length}
-    onOpenTrash={() => setModal('trash')}
     deletedToastItem={deletedToastItem}
     onUndoDelete={handleUndoDelete}
     onDismissDeleteToast={handleCommitDelete}
-    onOpenBatchImport={() => setBatchImportOpen(true)}
-    onUncheckAll={async () => {
-      if (!selected) return;
-      await mutate(() => uncheckAllItems(selected.id, selected.items), false);
-    }}
-    onClearPurchased={async () => {
-      if (!selected?.domain) return;
-      const purchased = selected.domain.items.filter(item => item.checked);
-      if (!purchased.length) return;
-      await movePurchasedItemsToTrash(session.user.id, selected.id, purchased);
-      setTrashItems(getValidTrash(selected.id));
-      await refresh(session.user.id);
-    }}
     onFinish={() => { if (!selected) return; setModalListId(selected.id); setModal('payment'); }}
     onAttachReceipt={() => setReceiptAttachOpen(true)}
     checkboxStyle={preferences.checkboxStyle}
@@ -944,15 +926,6 @@ export default function App() {
       await refresh(session.user.id);
       setReceiptAttachOpen(false);
     }} />
-    <BatchImportModal
-      visible={batchImportOpen}
-      onClose={() => setBatchImportOpen(false)}
-      onImportItems={async items => {
-        if (!selected || !session) return;
-        await addBatchItems(session.user.id, selected.id, items);
-        await refresh(session.user.id);
-      }}
-    />
     <ChangelogModal visible={changelogOpen} onClose={() => setChangelogOpen(false)} />
     <OnboardingModal
       visible={onboardingOpen}
