@@ -24,6 +24,21 @@ interface VersionItem {
 
 const VERSIONS: VersionItem[] = [
   {
+    version: 'v1.3.2',
+    date: '15 de Dezembro de 2026',
+    title: 'Listas compartilhadas ao vivo, boas-vindas e telas mais limpas',
+    highlights: [
+      { tag: 'novo', text: 'Barra de progresso no topo da lista; o botão Finalizar lista aparece quando todos os itens são marcados.' },
+      { tag: 'novo', text: 'Veja quem está na lista agora e quem está editando cada item, no app e no site.' },
+      { tag: 'novo', text: 'Tela de boas-vindas ao entrar na conta, com tudo carregado antes de abrir.' },
+      { tag: 'correcao', text: 'Quem entra numa lista pelo QR Code pode adicionar, editar itens e vincular o local.' },
+      { tag: 'correcao', text: 'Compartilhar lista com amigo e Listas em comum voltaram a funcionar.' },
+      { tag: 'correcao', text: 'Fotos, emojis e nomes dos amigos aparecem certos no Social.' },
+      { tag: 'design', text: 'Carregamento com blocos animados e espaçamentos padronizados em todas as telas principais.' },
+      { tag: 'melhoria', text: 'Topo da lista mais limpo, sem Colar, Desmarcar e Limpar.' },
+    ],
+  },
+  {
     version: 'v1.3.1',
     date: '14 de Dezembro de 2026',
     title: 'Correções de compras, listas finalizadas e modo escuro',

@@ -28,7 +28,8 @@ Cada versão abaixo tem escopo fechado, critério de aceite e arquivos esperados
 | 1.2.3 | MINOR | Captura: lanterna, trocar câmera, galeria, modo etiqueta, modo lista e auditoria de nota | P1 | Planejado |
 | 1.3.0 | MINOR | Social: presença, ranking com amigos e push real | P1 | Planejado |
 | 1.3.1 | PATCH | Revisão geral: correções de compra, social, UI e modo escuro | Revisão de código | Publicado |
-| 1.3.2 | MINOR | Itens: observações, etiqueta com IA, nutrição/OFF, preço promocional, voz e multi-add inline | P1 | Planejado |
+| 1.3.2 | MINOR | Lista ao vivo, barra de progresso, boas-vindas, skeletons e Social corrigida | Pedidos do Evandro | Publicado |
+| 1.3.3 | MINOR | Itens: observações, etiqueta com IA, nutrição/OFF, preço promocional, voz e multi-add inline | P1 | Planejado |
 | 1.4.0 | MINOR | Locais: favoritos, métricas/ofertas e catálogo vivo | P1 | Planejado |
 | 1.4.1 | PATCH | QA final, matriz de paridade atualizada, docs e alinhamento de versões | P2 | Planejado |
 
@@ -55,6 +56,31 @@ Cada versão abaixo tem escopo fechado, critério de aceite e arquivos esperados
 - Após matar o app e reabrir, nenhum item removido reaparece.
 - Todos os itens removidos aparecem na lixeira e podem ser restaurados.
 - Itens não marcados permanecem intactos.
+
+---
+
+## v1.3.2 — Lista ao vivo, boas-vindas e telas mais limpas (2026-12-15)
+
+**Status:** Publicado
+
+### Novo
+
+- Topo da lista em edição igual ao web app: Itens marcados/total, Teto, Carrinho e barra de progresso azul. O botão "Finalizar lista" aparece acima da caixa de digitar só com todos os itens marcados.
+- Removidos do código o contador "pendentes · no carrinho" e os botões Colar, Desmarcar e Limpar (`BatchImportModal`, `uncheckAllItems`, `movePurchasedItemsToTrash`). A lixeira continua no menu da lista.
+- Presença ao vivo no canal `presence-list-<id>`, o mesmo do web app: faixa "Ao vivo" e selo "Fulano está editando" no item.
+- Tela de boas-vindas ao entrar ou trocar de conta; listas, perfil, compras e amigos são carregados antes da tela inicial.
+- Skeleton loading em Listas, Social, Ajustes, Locais e QR de compartilhar.
+
+### Correções
+
+- Lista compartilhada pelo QR: membro editor pode vincular o local pela RPC `set_list_store` (migração `20261215_shared_list_editors.sql` no repositório caneto, já aplicada no Supabase). Lista só de leitura mostra aviso no lugar do rodapé.
+- Social: `SocialFriend.userId` separado do id da amizade; compartilhar lista e "Listas em comum" usavam o id errado. Perfis por id e @usuário com fallback na RPC `get_target_user_profile`; foto privada escondida.
+- Avatar único (foto, emoji com ou sem prefixo, inicial) em Social, detalhes do amigo, Ajustes e Meu perfil.
+- Permissão da lista sempre vem do servidor ao mesclar com o cache local.
+
+### Design
+
+- Medidas de layout no tema (`theme.layout`) aplicadas em Listas, lista aberta, Locais, Social e Ajustes.
 
 ---
 
