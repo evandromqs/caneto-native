@@ -459,7 +459,7 @@ export default function App() {
     if (
       current &&
       !current.is_completed &&
-      (current.domain?.permission ?? (current.user_id === session?.user.id ? 'owner' : 'viewer')) === 'owner' &&
+      (current.permission ?? 'owner') === 'owner' &&
       current.items.length === 0 &&
       !current.store_id &&
       !current.store_name
