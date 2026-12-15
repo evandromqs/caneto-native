@@ -97,7 +97,9 @@ function mergeLists(remote: List[], local: List[], userId: string): List[] {
       if (!other || item.updated_at >= other.updated_at) items.set(item.id, item);
     }
     const newer = list.updated_at >= current.updated_at ? list : current;
-    byId.set(list.id, syncDomain({ ...newer, items: [...items.values()] }));
+    // Permissão vem sempre do servidor: o cache local pode guardar um acesso antigo.
+    const domain = newer.domain && current.domain ? { ...newer.domain, permission: current.domain.permission } : newer.domain;
+    byId.set(list.id, syncDomain({ ...newer, permission: current.permission, domain, items: [...items.values()] }));
   }
   return [...byId.values()].sort((a, b) => b.updated_at - a.updated_at);
 }

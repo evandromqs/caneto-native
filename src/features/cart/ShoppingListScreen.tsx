@@ -17,6 +17,8 @@ import { triggerHaptic } from '../../core/device/haptics';
 import { playSound } from '../../core/device/sounds';
 import type { CheckboxStyle } from '../../core/checkboxStyles';
 import { paymentMethodLabel } from '../../core/format';
+import type { ListCollaborator } from '../../core/sync/listPresence';
+import { Avatar } from '../../ui/Avatar';
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
@@ -96,6 +98,9 @@ type Props = {
   onDismissDeleteToast?: (item: ShoppingItem) => void;
   onFinish?: () => void;
   onAttachReceipt?: () => void;
+  /** Pessoas com esta lista aberta agora (app ou web), incluindo você. */
+  collaborators?: ListCollaborator[];
+  currentUserId?: string;
   checkboxStyle?: CheckboxStyle;
   vibrationEnabled?: boolean;
   soundEffectsEnabled?: boolean;
@@ -123,6 +128,8 @@ export function ShoppingListScreen({
   onDismissDeleteToast,
   onFinish,
   onAttachReceipt,
+  collaborators = [],
+  currentUserId,
   checkboxStyle = 'circle',
   vibrationEnabled = true,
   soundEffectsEnabled = true,
@@ -143,6 +150,15 @@ export function ShoppingListScreen({
   const [collapsedCategories, setCollapsedCategories] = useState<Record<string, boolean>>({});
   const [receiptExpanded, setReceiptExpanded] = useState(false);
   const readOnly = list.isCompleted || list.permission === 'viewer';
+  const others = useMemo(() => collaborators.filter(person => person.userId !== currentUserId), [collaborators, currentUserId]);
+  const editorsByItem = useMemo(() => {
+    const map = new Map<string, ListCollaborator[]>();
+    for (const person of others) {
+      if (!person.editingItemId) continue;
+      map.set(person.editingItemId, [...(map.get(person.editingItemId) ?? []), person]);
+    }
+    return map;
+  }, [others]);
 
   useEffect(() => {
     const term = parseQuickItemInput(newItem).name.trim();
@@ -252,7 +268,7 @@ export function ShoppingListScreen({
 
       <Pressable
         style={[styles.storePill, list.isCompleted && styles.storePillCompleted]}
-        onPress={!list.isCompleted && list.permission === 'owner' ? onSelectStore : undefined}
+        onPress={!list.isCompleted && list.permission !== 'viewer' ? onSelectStore : undefined}
         accessibilityRole="button"
         accessibilityLabel={list.storeName ? `Local vinculado: ${list.storeName}` : list.isCompleted ? 'Lista finalizada' : 'Vincular local à lista'}
       >
@@ -266,6 +282,8 @@ export function ShoppingListScreen({
         <Ionicons name="ellipsis-vertical" size={20} color={theme.ink} />
       </Pressable>
     </View>
+
+    {others.length > 0 && !list.isCompleted && <PresenceBar others={others} />}
 
     {/* Resumo fixo + barra de progresso da lista, igual ao web app */}
     {!list.isCompleted && list.items.length > 0 && (
@@ -369,6 +387,7 @@ export function ShoppingListScreen({
             onToggle={() => void handleToggle(item.item)}
             onEdit={() => onEdit(item.item)}
             onScanItem={onScanItem ? () => onScanItem(item.item) : undefined}
+            editingBy={editorsByItem.get(item.item.id)}
           />}
     />
     {!readOnly && !!newItem.trim() && !!onAddProduct && (searchingProducts || productSuggestions.length > 0) && <View style={styles.predictions}>
@@ -416,6 +435,7 @@ export function ShoppingListScreen({
                 onToggle={() => void handleToggle(item)}
                 onEdit={() => onEdit(item)}
                 onScanItem={onScanItem ? () => onScanItem(item) : undefined}
+                editingBy={editorsByItem.get(item.id)}
               />
             ))}
           </ScrollView>
@@ -426,6 +446,12 @@ export function ShoppingListScreen({
             <Text style={styles.finishText}>Finalizar lista</Text>
           </Pressable>
         )}
+      </View>
+    )}
+    {!list.isCompleted && list.permission === 'viewer' && (
+      <View style={[styles.viewerNotice, { paddingBottom: Math.max(insets.bottom, 10) + 4 }]} accessibilityRole="text">
+        <Ionicons name="eye-outline" size={18} color={theme.muted} />
+        <AppText style={styles.viewerNoticeText}>Você só pode ver esta lista. Para adicionar ou editar itens, peça a quem criou a lista para liberar a edição.</AppText>
       </View>
     )}
     {!readOnly && (
@@ -565,6 +591,7 @@ function ItemCard({
   onToggle,
   onEdit,
   onScanItem,
+  editingBy,
 }: {
   item: ShoppingItem;
   readOnly: boolean;
@@ -573,6 +600,7 @@ function ItemCard({
   onToggle: () => void;
   onEdit: () => void;
   onScanItem?: () => void;
+  editingBy?: ListCollaborator[];
 }) {
   const [photoFailed, setPhotoFailed] = useState(false);
   const [labelOpen, setLabelOpen] = useState(false);
@@ -633,10 +661,43 @@ function ItemCard({
       )}
     </View>
     <AppText style={[styles.itemName, item.checked && styles.strike]}>{item.name}</AppText>
+    {!!editingBy?.length && <View style={styles.editingBadge} accessibilityLiveRegion="polite">
+      <Ionicons name="create-outline" size={13} color={theme.warning} />
+      <AppText style={styles.editingText} numberOfLines={1}>{editingBy.map(person => firstName(person.displayName)).join(', ')} {editingBy.length > 1 ? 'estão' : 'está'} editando</AppText>
+    </View>}
     {showCategoryBadge && <View style={[styles.categoryBadge, { backgroundColor: category.background }]}><CanetoIcon name={item.categoryId} size={12} color={category.color} /><AppText style={[styles.categoryBadgeText, { color: category.color }]}>{category.name}</AppText></View>}
     {!!item.notes && <AppText style={styles.notes} numberOfLines={1}>{item.notes}</AppText>}
     <View style={styles.itemBottom}><View style={styles.quantityRow}><AppText style={styles.quantity}>{item.quantity} {item.unit}{item.price != null ? ` × ${currency(item.price)}` : ''}</AppText>{!!item.labelPhotoUrl && <Pressable accessibilityRole="button" accessibilityLabel={`Ver etiqueta de ${item.name}`} onPress={event => { event.stopPropagation(); setLabelOpen(true); }}><Image source={{ uri: item.labelPhotoUrl }} style={styles.labelThumbnail} /></Pressable>}</View><AppText style={total == null ? styles.noPrice : styles.price}>{total == null ? 'Sem preço' : currency(total)}</AppText></View>
     {!!item.labelPhotoUrl && <Modal visible={labelOpen} transparent animationType="fade" onRequestClose={() => setLabelOpen(false)} statusBarTranslucent><Pressable style={styles.photoOverlay} onPress={() => setLabelOpen(false)} accessibilityRole="button" accessibilityLabel="Fechar foto da etiqueta"><Image source={{ uri: item.labelPhotoUrl }} style={styles.labelPreview} resizeMode="contain" accessibilityLabel={`Etiqueta de ${item.name}`} /><Ionicons name="close-circle" size={32} color="#FFFFFF" /></Pressable></Modal>}
+  </Pressable>;
+}
+
+const firstName = (name: string) => name.trim().split(/\s+/)[0] || 'Alguém';
+
+/** Quem mais está com a lista aberta agora (app ou web), como a faixa "Ao vivo" do web app. */
+function PresenceBar({ others }: { others: ListCollaborator[] }) {
+  const [open, setOpen] = useState(false);
+  const editing = others.filter(person => person.editingItemId);
+  const names = others.map(person => firstName(person.displayName));
+  const summary = others.length === 1
+    ? `${names[0]} está nesta lista`
+    : `${names.slice(0, -1).join(', ')} e ${names[names.length - 1]} estão nesta lista`;
+  return <Pressable style={styles.presenceBar} onPress={() => setOpen(value => !value)} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`${summary}. Toque para ver quem está online.`}>
+    <View style={styles.presenceRow}>
+      <View style={styles.presenceAvatars}>
+        {others.slice(0, 4).map((person, index) => <Avatar key={person.userId} name={person.displayName} url={person.avatarUrl} size={28} style={index > 0 ? styles.presenceAvatarOverlap : undefined} />)}
+        {others.length > 4 && <View style={[styles.presenceMore, styles.presenceAvatarOverlap]}><Text style={styles.presenceMoreText}>+{others.length - 4}</Text></View>}
+      </View>
+      <View style={styles.presenceDot} />
+      <Text style={styles.presenceText} numberOfLines={1}>{summary}</Text>
+      <Text style={styles.presenceLive}>Ao vivo</Text>
+    </View>
+    {open && <View style={styles.presenceList}>
+      {others.map(person => <Text key={person.userId} style={styles.presenceName} numberOfLines={1}>
+        {person.displayName}{person.username && person.username !== 'usuario' ? ` · @${person.username}` : ''}{person.editingItemId ? ' · editando um item' : ''}
+      </Text>)}
+    </View>}
+    {!open && editing.length > 0 && <Text style={styles.presenceHint} numberOfLines={1}>{editing.map(person => firstName(person.displayName)).join(', ')} {editing.length > 1 ? 'estão' : 'está'} editando um item agora</Text>}
   </Pressable>;
 }
 
@@ -724,6 +785,20 @@ const styles = createThemedStyles(theme => StyleSheet.create({
   cartItemsList: { gap: 8 },
   finishButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: theme.blue, borderRadius: 999, paddingHorizontal: 20, paddingVertical: 10, elevation: 8, shadowColor: theme.blue, shadowOpacity: 0.25, shadowRadius: 12, shadowOffset: { width: 0, height: 6 } },
   finishText: { color: 'white', fontFamily: theme.font.bold, fontSize: 14 },
+  presenceBar: { marginHorizontal: theme.layout.screenPadding, marginTop: 10, paddingHorizontal: 12, paddingVertical: 8, borderRadius: theme.layout.rowRadius, borderWidth: 1, borderColor: theme.blueLight, backgroundColor: theme.blueSoft, gap: 6 },
+  presenceRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  presenceAvatars: { flexDirection: 'row', alignItems: 'center' },
+  presenceAvatarOverlap: { marginLeft: -8 },
+  presenceMore: { width: 28, height: 28, borderRadius: 14, backgroundColor: theme.ink, alignItems: 'center', justifyContent: 'center' },
+  presenceMoreText: { color: theme.surface, fontFamily: theme.font.bold, fontSize: 11 },
+  presenceDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: theme.success },
+  presenceText: { flex: 1, minWidth: 0, color: theme.ink, fontFamily: theme.font.semibold, fontSize: 13 },
+  presenceLive: { color: theme.blueText, fontFamily: theme.font.bold, fontSize: 11, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10, overflow: 'hidden', backgroundColor: theme.surface },
+  presenceList: { gap: 2, paddingTop: 2 },
+  presenceName: { color: theme.muted, fontFamily: theme.font.regular, fontSize: 13 },
+  presenceHint: { color: theme.muted, fontFamily: theme.font.regular, fontSize: 12 },
+  editingBadge: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, backgroundColor: theme.warningSoft, borderWidth: 1, borderColor: theme.warning },
+  editingText: { color: theme.warning, fontFamily: theme.font.semibold, fontSize: 12 },
   progressHeader: { backgroundColor: theme.surface, borderBottomWidth: 1, borderBottomColor: theme.border },
   progressMetrics: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingHorizontal: 16, paddingVertical: 8 },
   progressMetric: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
@@ -780,6 +855,8 @@ const styles = createThemedStyles(theme => StyleSheet.create({
   switchThumb: { width: 18, height: 18, borderRadius: 9, backgroundColor: theme.muted },
   switchThumbChecked: { backgroundColor: 'white', alignSelf: 'flex-end' },
   itemName: { color: theme.ink, fontFamily: theme.font.bold, fontSize: 16 }, strike: { textDecorationLine: 'line-through', color: theme.subtle }, categoryBadge: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 5, borderWidth: 1, borderColor: theme.border }, categoryBadgeText: { fontFamily: theme.font.semibold, fontSize: 12, lineHeight: 17 }, notes: { color: theme.warning, backgroundColor: theme.surfaceMuted, alignSelf: 'flex-start', borderRadius: 5, paddingHorizontal: 6, fontSize: 11 }, itemBottom: { borderTopWidth: 1, borderTopColor: theme.surfaceMuted, paddingTop: 8, flexDirection: 'row', justifyContent: 'space-between', gap: 8, alignItems: 'center' }, quantityRow: { flexDirection: 'row', alignItems: 'center', flex: 1, gap: 6 }, quantity: { color: theme.muted, fontFamily: theme.font.semibold, fontSize: 14, flexShrink: 1 }, labelThumbnail: { width: 28, height: 28, borderRadius: 6, borderWidth: 1, borderColor: theme.border }, photoOverlay: { flex: 1, backgroundColor: 'rgba(2,6,23,0.85)', justifyContent: 'center', alignItems: 'center', gap: 12, padding: 16 }, labelPreview: { width: '100%', height: '70%' }, price: { color: theme.blueLight, fontFamily: theme.font.semibold, fontSize: 14 }, noPrice: { color: theme.muted, fontSize: 14 },
+  viewerNotice: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: theme.layout.screenPadding, paddingTop: 12, backgroundColor: theme.surface, borderTopWidth: 1, borderTopColor: theme.border },
+  viewerNoticeText: { flex: 1, color: theme.muted, fontFamily: theme.font.regular, fontSize: 13, lineHeight: 18 },
   composerContainer: { paddingHorizontal: 16, paddingTop: 10, backgroundColor: theme.surface, borderTopWidth: 1, borderTopColor: theme.border },
   composerCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: theme.surfaceMuted, borderRadius: 16, borderWidth: 1, borderColor: theme.borderStrong, paddingLeft: 14, paddingRight: 6, paddingVertical: 4, minHeight: 52 },
   composerInput: { flex: 1, minHeight: 44, color: theme.ink, fontFamily: theme.font.semibold, fontSize: 15, paddingVertical: 4 },

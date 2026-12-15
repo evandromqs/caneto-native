@@ -56,6 +56,7 @@ import { ScannerModal } from './src/features/capture/ScannerModal';
 import { bindSyncUser, currentSyncUserId, flushOutbox, subscribeSync, watchConnectivity } from './src/core/sync/outbox';
 import { readListCache, subscribeListCache } from './src/core/sync/listCache';
 import { subscribeShoppingChanges } from './src/core/sync/realtime';
+import { useListPresence } from './src/core/sync/listPresence';
 import { LaunchSplash } from './src/features/launch/LaunchSplash';
 import { WelcomeScreen } from './src/features/launch/WelcomeScreen';
 import { CANETO_API } from './src/core/api';
@@ -319,6 +320,15 @@ export default function App() {
   const listsRef = useRef(lists);
   listsRef.current = lists;
   const hasSocialData = !!socialData;
+  // Presença ao vivo na lista aberta (mesmo canal do web app).
+  const presenceMe = session ? {
+    userId: session.user.id,
+    username: profile?.username,
+    displayName: profile?.displayName || session.user.email?.split('@')[0],
+    avatarUrl: profile?.avatarUrl,
+  } : null;
+  const openListForPresence = selectedId && lists.find(list => list.id === selectedId && !list.is_completed) ? selectedId : null;
+  const listCollaborators = useListPresence(openListForPresence, presenceMe, modal === 'item' ? modalItemId : null);
   useEffect(() => {
     if (!session || tab !== 'social') return;
     let active = true;
@@ -449,7 +459,7 @@ export default function App() {
     if (
       current &&
       !current.is_completed &&
-      (current.permission ?? 'owner') === 'owner' &&
+      (current.domain?.permission ?? (current.user_id === session?.user.id ? 'owner' : 'viewer')) === 'owner' &&
       current.items.length === 0 &&
       !current.store_id &&
       !current.store_name
@@ -640,6 +650,8 @@ export default function App() {
     onDismissDeleteToast={handleCommitDelete}
     onFinish={() => { if (!selected) return; setModalListId(selected.id); setModal('payment'); }}
     onAttachReceipt={() => setReceiptAttachOpen(true)}
+    collaborators={listCollaborators}
+    currentUserId={session.user.id}
     checkboxStyle={preferences.checkboxStyle}
     vibrationEnabled={preferences.vibration}
     soundEffectsEnabled={preferences.soundEffects}

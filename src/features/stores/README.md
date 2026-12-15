@@ -10,7 +10,7 @@
 ## Dados e limites
 
 - Busca Google Places através da rota pública do web, lojas aprovadas em `store_submissions` (RLS), catálogo em `store_prices` (RLS). Erro da API não impede mostrar lojas aprovadas. Não usa chave de servidor no app.
-- `linkStoreToList` grava `store_id`, `store_name`, `store_address`, `updated_at` da lista. A política de escrita é aplicada pelo Supabase; testar dono/editor/visualizador.
+- `linkStoreToList` grava `store_id`, `store_name`, `store_address`, `updated_at` da lista. O dono grava direto; membro editor usa a RPC `set_list_store` (migração `20261215_shared_list_editors.sql` no repositório caneto).
 - Mapa e GPS exigem decisão do coordenador sobre dependências Expo compatíveis com SDK 57 e autorização de permissão Android. Até lá o módulo aceita coordenadas do app e abre Google Maps por link externo.
 - Cadastro com foto e aprovação de loja, favoritos, ofertas calculadas a partir do histórico, adicionar catálogo diretamente à lista e cache offline ainda não estão nesta primeira entrega.
 

@@ -1,7 +1,8 @@
 import { supabase } from '../../supabase';
-import { patchLists } from '../../data';
+import { patchLists, type List } from '../../data';
 import { CANETO_API } from '../../core/api';
-import { syncWrite } from '../../core/sync/outbox';
+import { currentSyncUserId, syncWrite } from '../../core/sync/outbox';
+import { readListCache } from '../../core/sync/listCache';
 import { categoryLabel, normalizeStoreText, type Coordinates, type Store, type StoreCategory, type StorePrice } from './model';
 
 const API_ORIGIN = CANETO_API;
@@ -174,9 +175,26 @@ export async function linkStoreToList(listId: string, store: Store | null): Prom
   const payload = {
     store_id: store?.id ?? null, store_name: store?.name ?? null, store_address: store?.address || null, updated_at: now,
   };
+  const userId = currentSyncUserId();
+  const cached = userId ? readListCache<List>(userId)?.find(list => list.id === listId) : undefined;
+  const isOwner = !cached || cached.user_id === userId;
+  if (!isOwner) {
+    // Só o dono pode alterar a linha da lista (RLS). Membro editor usa a RPC
+    // set_list_store, que confere o acesso de edição no servidor.
+    const { data, error } = await supabase.rpc('set_list_store', {
+      p_list_id: listId, p_store_id: payload.store_id ?? '', p_store_name: payload.store_name ?? '', p_store_address: payload.store_address ?? '',
+    });
+    if (error) {
+      if (/set_list_store|PGRST202|function/i.test(`${error.code ?? ''} ${error.message ?? ''}`)) {
+        throw new Error('Só o dono da lista pode vincular o local por enquanto. Peça para quem criou a lista vincular.');
+      }
+      throw new Error(error.message);
+    }
+    if (data !== true) throw new Error('Você não tem permissão para alterar o local desta lista.');
+  }
   patchLists(lists => lists.map(list => list.id === listId ? {
     ...list, ...payload, updated_at: now,
     domain: list.domain ? { ...list.domain, storeId: store?.id, storeName: store?.name, storeAddress: store?.address, updatedAt: now } : list.domain,
   } : list));
-  await syncWrite({ table: 'lists', action: 'update', entityId: listId, match: { id: listId }, payload });
+  if (isOwner) await syncWrite({ table: 'lists', action: 'update', entityId: listId, match: { id: listId }, payload });
 }
