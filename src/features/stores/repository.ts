@@ -3,9 +3,15 @@ import { patchLists, type List } from '../../data';
 import { CANETO_API } from '../../core/api';
 import { currentSyncUserId, syncWrite } from '../../core/sync/outbox';
 import { readListCache } from '../../core/sync/listCache';
-import { categoryLabel, normalizeStoreText, type Coordinates, type Store, type StoreCategory, type StorePrice } from './model';
+import { categoryLabel, normalizeStoreText, type CatalogLite, type Coordinates, type Store, type StoreCategory, type StorePrice } from './model';
+import { compareStores, formatDistance } from './analytics';
 
 const API_ORIGIN = CANETO_API;
+/** Quantas linhas recentes de preço varrer para montar o catálogo (antes: 200). */
+const PRICE_SCAN_LIMIT = 1500;
+/** Quantos preços carregar ao abrir uma loja (antes: 60). */
+export const PRICE_PAGE_LIMIT = 300;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type PlaceResponse = { stores?: unknown[]; store?: unknown; error?: string };
 type CommunityRow = { id: string; name: string; category: string; latitude: number; longitude: number };
@@ -34,6 +40,7 @@ function parsePlace(value: unknown): Store | null {
     address: typeof row.address === 'string' ? row.address : '', distance: typeof row.distance === 'string' ? row.distance : undefined,
     rating, reviewsCount: typeof row.reviewsCount === 'number' ? row.reviewsCount : undefined,
     openStatus: typeof row.openStatus === 'string' ? row.openStatus : undefined,
+    isOpenNow: typeof row.isOpenNow === 'boolean' ? row.isOpenNow : undefined,
     thumbnailUrl: absolutePhoto(row.thumbnailUrl) ?? photos[0], photos,
     lat: typeof row.lat === 'number' ? row.lat : undefined, lon: typeof row.lon === 'number' ? row.lon : undefined,
     phoneNumber: typeof row.phoneNumber === 'string' ? row.phoneNumber : undefined,
@@ -108,52 +115,70 @@ export async function searchStores(query = '', category: StoreCategory = 'all', 
     }
     return category === 'all' || store.category === category;
   });
-  const matches = [...new Map([...filteredRemote, ...filteredSubmitted].map(store => [store.id, store])).values()]
-    .filter(store => !/giant food/i.test(store.name) && !/ashburn/i.test(store.address));
+  const matches = [...new Map([...filteredRemote, ...filteredSubmitted].map(store => [store.id, store])).values()];
   if (!catalogOnly) return matches;
 
-  const { data: priced, error: priceError } = await supabase
-    .from('store_prices')
-    .select('store_id, store_name')
+  // Preços recentes: com busca, filtra no servidor por loja OU produto, para a loja
+  // com preço antigo não sumir quando há muitas lojas no catálogo.
+  let priceQuery = supabase.from('store_prices')
+    .select('store_id,store_name,product_name,canonical_name,category_id,price,unit,price_type,observed_at,ean')
     .order('observed_at', { ascending: false })
-    .limit(200);
+    .limit(PRICE_SCAN_LIMIT);
+  const safe = q.replace(/[%_,()*\\]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (safe) priceQuery = priceQuery.or(`store_name.ilike.%${safe}%,product_name.ilike.%${safe}%,canonical_name.ilike.%${safe}%`);
+  const { data: priced, error: priceError } = await priceQuery;
   if (priceError) throw priceError;
 
-  const pricedRows = (priced ?? []) as { store_id?: string | null; store_name?: string | null }[];
-  const withProducts = new Set(pricedRows.map(row => row.store_id).filter((id): id is string => !!id));
-  const matchById = new Map(matches.map(store => [store.id, store]));
-  const result = new Map<string, Store>();
-
-  for (const store of matches) {
-    if (withProducts.has(store.id)) result.set(store.id, store);
-  }
-
-  for (const row of pricedRows) {
+  type PricedRow = { store_id?: string | null; store_name?: string | null; product_name?: string | null; canonical_name?: string | null; category_id?: string | null; price?: number | string | null; unit?: string | null; price_type?: string | null; observed_at?: number | string | null; ean?: string | null };
+  const grouped = new Map<string, { name: string; catalog: Map<string, CatalogLite> }>();
+  for (const row of (priced ?? []) as PricedRow[]) {
     const sid = row.store_id?.trim();
     const sname = row.store_name?.trim();
-    if (!sid || !sname || result.has(sid)) continue;
-    if (/giant food/i.test(sname)) continue;
-    if (q && !normalizeStoreText(sname).includes(normalizeStoreText(q))) continue;
-    const existing = matchById.get(sid);
-    if (existing) {
-      result.set(sid, existing);
-      continue;
+    const price = Number(row.price);
+    const productName = row.product_name?.trim();
+    if (!sid || !sname || !productName || !(price > 0)) continue;
+    const group = grouped.get(sid) ?? { name: sname, catalog: new Map<string, CatalogLite>() };
+    const key = row.ean?.trim() || row.canonical_name?.trim() || normalizeStoreText(productName);
+    if (!group.catalog.has(key)) {
+      group.catalog.set(key, {
+        key, name: productName, price, unit: row.unit || 'un', categoryId: row.category_id || 'mercearia',
+        confirmed: row.price_type === 'confirmed', observedAt: Number(row.observed_at) || 0, ean: row.ean ?? null,
+      });
     }
-    const isCommunityUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sid);
-    if (category === 'all' || !isCommunityUuid) {
+    grouped.set(sid, group);
+  }
+
+  const matchById = new Map<string, Store>();
+  for (const store of matches) {
+    matchById.set(store.id, store);
+    matchById.set(store.id.replace(/^community-/, ''), store);
+  }
+  const result = new Map<string, Store>();
+  for (const [sid, group] of grouped) {
+    const catalog = [...group.catalog.values()].slice(0, 300);
+    const stats = {
+      catalog,
+      catalogCount: catalog.length,
+      confirmedCount: catalog.filter(entry => entry.confirmed).length,
+      lastUpdatedAt: catalog.reduce((max, entry) => Math.max(max, entry.observedAt), 0),
+    };
+    const existing = matchById.get(sid);
+    if (existing) { result.set(existing.id, { ...existing, ...stats }); continue; }
+    const isCommunityUuid = UUID.test(sid);
+    if (q || category === 'all' || !isCommunityUuid) {
       result.set(sid, {
-        id: sid,
-        placeId: isCommunityUuid ? undefined : sid,
-        name: sname,
-        category: 'other',
-        categoryLabel: 'Loja',
-        address: '',
-        source: isCommunityUuid ? 'community' : 'google',
+        id: sid, placeId: isCommunityUuid ? undefined : sid, name: group.name,
+        category: 'other', categoryLabel: 'Loja', address: '', source: isCommunityUuid ? 'community' : 'google', ...stats,
       });
     }
   }
 
-  return [...result.values()];
+  const rows2 = [...result.values()].map(store => {
+    if (!coords || store.lat == null || store.lon == null) return store;
+    const distanceKm = haversine(coords.lat, coords.lng, store.lat, store.lon);
+    return { ...store, distanceKm, distance: store.distance ?? formatDistance(distanceKm) };
+  });
+  return rows2.sort(compareStores);
 }
 
 export async function loadStoreDetails(store: Store): Promise<Store> {
@@ -164,8 +189,9 @@ export async function loadStoreDetails(store: Store): Promise<Store> {
 
 export async function loadStorePrices(storeId: string): Promise<StorePrice[]> {
   const { data, error } = await supabase.from('store_prices')
-    .select('id,product_name,canonical_name,category_id,price,unit,price_type,observed_at')
-    .eq('store_id', storeId).order('observed_at', { ascending: false }).limit(60);
+    .select('id,ean,product_name,canonical_name,category_id,price,unit,price_type,observed_at,updated_at')
+    .in('store_id', [...new Set([storeId, storeId.replace(/^community-/, '')])])
+    .order('observed_at', { ascending: false }).limit(PRICE_PAGE_LIMIT);
   if (error) throw error;
   return (data ?? []).map(row => ({ ...row, price: Number(row.price) })) as StorePrice[];
 }

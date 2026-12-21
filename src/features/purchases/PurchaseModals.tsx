@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Presence } from '../../ui/AppModal';
 import { Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { List } from '../../data';
@@ -24,7 +25,7 @@ export function PaymentModal({ visible, list, userId, onClose, onConfirm }: {
   onClose: () => void;
   onConfirm: (method: PaymentMethod, receipt: PurchaseReceipt) => Promise<void>;
 }) {
-  return visible ? <PaymentDialog list={list} userId={userId} onClose={onClose} onConfirm={onConfirm} /> : null;
+  return <Presence visible={visible}><PaymentDialog list={list} userId={userId} onClose={onClose} onConfirm={onConfirm} /></Presence>;
 }
 
 function PaymentDialog({ list, userId, onClose, onConfirm }: {

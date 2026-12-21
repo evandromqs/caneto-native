@@ -1,6 +1,6 @@
 import React from 'react';
+import { AppModal, ModalBubble } from '../../ui/AppModal';
 import {
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -24,17 +24,30 @@ interface VersionItem {
 
 const VERSIONS: VersionItem[] = [
   {
+    version: 'v1.3.4',
+    date: '21 de Dezembro de 2026',
+    title: 'Lojas mais completas e janelas com animaÃ§Ã£o suave',
+    highlights: [
+      { tag: 'novo', text: 'Lojas mostram aberto/fechado, quantidade de produtos, Ãºltima atualizaÃ§Ã£o e selo de nota fiscal verificada.' },
+      { tag: 'novo', text: 'Favoritos, busca por produto com menor preÃ§o e comparaÃ§Ã£o com a sua lista.' },
+      { tag: 'novo', text: 'Detalhes da loja em 3 abas (Produtos, Detalhes e Dados), com busca e filtro de preÃ§os confirmados.' },
+      { tag: 'melhoria', text: 'Lista de lojas mais rÃ¡pida e cartÃµes com o mesmo formato.' },
+      { tag: 'melhoria', text: 'Todas as janelas abrem e fecham com a mesma animaÃ§Ã£o suave.' },
+      { tag: 'correcao', text: 'Lojas com preÃ§os cadastrados nÃ£o somem mais da busca.' },
+    ],
+  },
+  {
     version: 'v1.3.3',
     date: '21 de Dezembro de 2026',
-    title: 'Primeiro acesso mais rápido e permissões mais claras',
+    title: 'Primeiro acesso mais rÃ¡pido e permissÃµes mais claras',
     highlights: [
-      { tag: 'novo', text: 'Guia de boas-vindas em 3 passos, com opção de pular e o botão Voltar do Android funcionando.' },
-      { tag: 'novo', text: 'Sua primeira lista já é criada ao terminar o guia, pronta para adicionar itens.' },
-      { tag: 'melhoria', text: 'Câmera e localização são pedidas só na hora de usar, com atalho para Abrir ajustes se estiverem bloqueadas.' },
-      { tag: 'correcao', text: 'Sair de uma lista vazia ou finalizar uma compra não cria nem apaga listas sozinho.' },
+      { tag: 'novo', text: 'Guia de boas-vindas em 3 passos, com opÃ§Ã£o de pular e o botÃ£o Voltar do Android funcionando.' },
+      { tag: 'novo', text: 'Sua primeira lista jÃ¡ Ã© criada ao terminar o guia, pronta para adicionar itens.' },
+      { tag: 'melhoria', text: 'CÃ¢mera e localizaÃ§Ã£o sÃ£o pedidas sÃ³ na hora de usar, com atalho para Abrir ajustes se estiverem bloqueadas.' },
+      { tag: 'correcao', text: 'Sair de uma lista vazia ou finalizar uma compra nÃ£o cria nem apaga listas sozinho.' },
       { tag: 'correcao', text: 'Excluir conta agora mostra o erro real quando algo falha, em vez de dizer que deu certo.' },
-      { tag: 'correcao', text: 'O perfil Discreto não vira Público ao concluir o guia, e o GPS não fica ligado ao sair de Locais.' },
-      { tag: 'design', text: 'Texto de exemplo dos campos mais claro e abertura do app mais rápida.' },
+      { tag: 'correcao', text: 'O perfil Discreto nÃ£o vira PÃºblico ao concluir o guia, e o GPS nÃ£o fica ligado ao sair de Locais.' },
+      { tag: 'design', text: 'Texto de exemplo dos campos mais claro e abertura do app mais rÃ¡pida.' },
     ],
   },
   {
@@ -42,65 +55,65 @@ const VERSIONS: VersionItem[] = [
     date: '15 de Dezembro de 2026',
     title: 'Listas compartilhadas ao vivo, boas-vindas e telas mais limpas',
     highlights: [
-      { tag: 'novo', text: 'Barra de progresso no topo da lista; o botão Finalizar lista aparece quando todos os itens são marcados.' },
-      { tag: 'novo', text: 'Veja quem está na lista agora e quem está editando cada item, no app e no site.' },
+      { tag: 'novo', text: 'Barra de progresso no topo da lista; o botÃ£o Finalizar lista aparece quando todos os itens sÃ£o marcados.' },
+      { tag: 'novo', text: 'Veja quem estÃ¡ na lista agora e quem estÃ¡ editando cada item, no app e no site.' },
       { tag: 'novo', text: 'Tela de boas-vindas ao entrar na conta, com tudo carregado antes de abrir.' },
       { tag: 'correcao', text: 'Quem entra numa lista pelo QR Code pode adicionar, editar itens e vincular o local.' },
       { tag: 'correcao', text: 'Compartilhar lista com amigo e Listas em comum voltaram a funcionar.' },
       { tag: 'correcao', text: 'Fotos, emojis e nomes dos amigos aparecem certos no Social.' },
-      { tag: 'design', text: 'Carregamento com blocos animados e espaçamentos padronizados em todas as telas principais.' },
+      { tag: 'design', text: 'Carregamento com blocos animados e espaÃ§amentos padronizados em todas as telas principais.' },
       { tag: 'melhoria', text: 'Topo da lista mais limpo, sem Colar, Desmarcar e Limpar.' },
     ],
   },
   {
     version: 'v1.3.1',
     date: '14 de Dezembro de 2026',
-    title: 'Correções de compras, listas finalizadas e modo escuro',
+    title: 'CorreÃ§Ãµes de compras, listas finalizadas e modo escuro',
     highlights: [
       { tag: 'correcao', text: 'Listas finalizadas voltam a mostrar os itens comprados.' },
-      { tag: 'correcao', text: 'Reabrir e finalizar de novo cria uma nova compra no histórico, sem apagar a anterior.' },
+      { tag: 'correcao', text: 'Reabrir e finalizar de novo cria uma nova compra no histÃ³rico, sem apagar a anterior.' },
       { tag: 'correcao', text: 'Remover amigo agora funciona.' },
-      { tag: 'correcao', text: 'Total pago aceita valores com ponto ou vírgula e não grava mais valores errados.' },
+      { tag: 'correcao', text: 'Total pago aceita valores com ponto ou vÃ­rgula e nÃ£o grava mais valores errados.' },
       { tag: 'correcao', text: 'Foto da nota fiscal anexa direto, sem gastar a cota de IA.' },
-      { tag: 'correcao', text: 'Som e vibração não tocam mais em dobro ao adicionar ou marcar itens.' },
-      { tag: 'novo', text: 'Barra de ações na lista: colar itens, desmarcar todos, limpar comprados e abrir a lixeira.' },
-      { tag: 'novo', text: 'Opções da lista: finalizar compra parcial, reabrir e duplicar.' },
-      { tag: 'melhoria', text: 'Janelas sobem junto com o teclado e o fluxo de finalizar não fecha com um toque fora.' },
-      { tag: 'design', text: 'Textos em azul mais legíveis no modo escuro e valores no formato R$ 1.234,56.' },
+      { tag: 'correcao', text: 'Som e vibraÃ§Ã£o nÃ£o tocam mais em dobro ao adicionar ou marcar itens.' },
+      { tag: 'novo', text: 'Barra de aÃ§Ãµes na lista: colar itens, desmarcar todos, limpar comprados e abrir a lixeira.' },
+      { tag: 'novo', text: 'OpÃ§Ãµes da lista: finalizar compra parcial, reabrir e duplicar.' },
+      { tag: 'melhoria', text: 'Janelas sobem junto com o teclado e o fluxo de finalizar nÃ£o fecha com um toque fora.' },
+      { tag: 'design', text: 'Textos em azul mais legÃ­veis no modo escuro e valores no formato R$ 1.234,56.' },
     ],
   },
   {
     version: 'v1.1.0',
     date: '29 de Outubro de 2026',
-    title: 'Importação em lote, ações de mercado, tela ativa, vibração e novo fechamento',
+    title: 'ImportaÃ§Ã£o em lote, aÃ§Ãµes de mercado, tela ativa, vibraÃ§Ã£o e novo fechamento',
     highlights: [
-      { tag: 'novo', text: 'Colar Lista Completa: importe múltiplos itens de uma só vez colando texto do WhatsApp ou notas.' },
-      { tag: 'novo', text: 'Ações de Mercado: desmarque todos os itens ou limpe os comprados com um único toque.' },
+      { tag: 'novo', text: 'Colar Lista Completa: importe mÃºltiplos itens de uma sÃ³ vez colando texto do WhatsApp ou notas.' },
+      { tag: 'novo', text: 'AÃ§Ãµes de Mercado: desmarque todos os itens ou limpe os comprados com um Ãºnico toque.' },
       { tag: 'novo', text: 'Tela Sempre Ativa: mantenha a tela do aparelho acesa enquanto faz compras no mercado.' },
-      { tag: 'novo', text: 'Resposta Tátil e Sons: vibração e feedback ao marcar itens na lista.' },
+      { tag: 'novo', text: 'Resposta TÃ¡til e Sons: vibraÃ§Ã£o e feedback ao marcar itens na lista.' },
       { tag: 'novo', text: 'Perfil de Amigos: veja detalhes e compartilhe listas diretamente no Social.' },
-      { tag: 'melhoria', text: 'Fechamento de Compras: fluxo em 3 passos com conferência de nota fiscal e divergência de preço.' },
-      { tag: 'melhoria', text: 'Estilo de Marcação: selecione entre círculo tradicional e chave deslizante.' },
-      { tag: 'melhoria', text: 'Resumo com Métricas: visualize gastos por categoria e histórico detalhado das compras.' },
+      { tag: 'melhoria', text: 'Fechamento de Compras: fluxo em 3 passos com conferÃªncia de nota fiscal e divergÃªncia de preÃ§o.' },
+      { tag: 'melhoria', text: 'Estilo de MarcaÃ§Ã£o: selecione entre cÃ­rculo tradicional e chave deslizante.' },
+      { tag: 'melhoria', text: 'Resumo com MÃ©tricas: visualize gastos por categoria e histÃ³rico detalhado das compras.' },
     ],
   },
   {
     version: 'v1.0.8',
     date: '28 de Outubro de 2026',
-    title: 'Atualizações contínuas via EAS e edição aprimorada',
+    title: 'AtualizaÃ§Ãµes contÃ­nuas via EAS e ediÃ§Ã£o aprimorada',
     highlights: [
-      { tag: 'novo', text: 'Atualizações Online: recebimento de melhorias JavaScript instantaneamente via EAS Update.' },
-      { tag: 'melhoria', text: 'Edição de Itens: teclado numérico BRL, foto de etiqueta e leitor de código de barras.' },
-      { tag: 'melhoria', text: 'Unir Listas: combinação rápida de itens de listas abertas.' },
+      { tag: 'novo', text: 'AtualizaÃ§Ãµes Online: recebimento de melhorias JavaScript instantaneamente via EAS Update.' },
+      { tag: 'melhoria', text: 'EdiÃ§Ã£o de Itens: teclado numÃ©rico BRL, foto de etiqueta e leitor de cÃ³digo de barras.' },
+      { tag: 'melhoria', text: 'Unir Listas: combinaÃ§Ã£o rÃ¡pida de itens de listas abertas.' },
     ],
   },
   {
     version: 'v1.0.7',
     date: '27 de Outubro de 2026',
-    title: 'Lixeira local e sincronização offline com o Supabase',
+    title: 'Lixeira local e sincronizaÃ§Ã£o offline com o Supabase',
     highlights: [
-      { tag: 'novo', text: 'Lixeira de Itens: retenção com desfazer e restauração segura.' },
-      { tag: 'melhoria', text: 'Sincronização Local-First: fila de alterações offline que sincroniza ao reconectar.' },
+      { tag: 'novo', text: 'Lixeira de Itens: retenÃ§Ã£o com desfazer e restauraÃ§Ã£o segura.' },
+      { tag: 'melhoria', text: 'SincronizaÃ§Ã£o Local-First: fila de alteraÃ§Ãµes offline que sincroniza ao reconectar.' },
     ],
   },
 ];
@@ -133,7 +146,7 @@ export function ChangelogModal({ visible, onClose }: ChangelogModalProps) {
         return (
           <View style={[styles.badge, styles.badgeCorrecao]}>
             <Ionicons name="bug" size={10} color="#D97706" />
-            <Text style={[styles.badgeText, { color: '#D97706' }]}>Correção</Text>
+            <Text style={[styles.badgeText, { color: '#D97706' }]}>CorreÃ§Ã£o</Text>
           </View>
         );
       case 'design':
@@ -147,15 +160,13 @@ export function ChangelogModal({ visible, onClose }: ChangelogModalProps) {
   };
 
   return (
-    <Modal
+    <AppModal
       visible={visible}
-      transparent
-      animationType="fade"
       onRequestClose={onClose}
       statusBarTranslucent
     >
       <View style={styles.overlay}>
-        <View style={styles.container}>
+        <ModalBubble style={styles.container}>
           {/* Header */}
           <View style={styles.header}>
             <View style={styles.headerTitleRow}>
@@ -206,9 +217,9 @@ export function ChangelogModal({ visible, onClose }: ChangelogModalProps) {
               <Text style={styles.doneButtonText}>Entendido</Text>
             </Pressable>
           </View>
-        </View>
+        </ModalBubble>
       </View>
-    </Modal>
+    </AppModal>
   );
 }
 

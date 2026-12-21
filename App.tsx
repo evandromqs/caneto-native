@@ -702,6 +702,17 @@ export default function App() {
         onRefresh={() => refresh(session.user.id)}
       />}
       {tab === 'stores' && <StoreExplorer
+        onScanReceipt={() => {
+          const target = lists.find(l => !l.is_completed && (l.permission ?? 'owner') !== 'viewer');
+          if (!target) { Alert.alert('Crie uma lista primeiro', 'A nota fiscal é anexada a uma lista de compras. Crie uma lista e tente de novo.'); return; }
+          setSelectedId(target.id);
+          setTab('lists');
+          setReceiptAttachOpen(true);
+        }}
+        compareList={(() => {
+          const active = lists.find(l => !l.is_completed && l.items.length > 0);
+          return active ? { items: active.items.map(i => ({ name: i.name, quantity: i.quantity })) } : undefined;
+        })()}
         availableLists={lists
           .filter(l => !l.is_completed && (l.permission ?? 'owner') !== 'viewer')
           .map(l => ({ id: l.id, name: l.name, itemCount: l.items.length }))}

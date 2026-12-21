@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+ import { AppModal, ModalBubble } from '../../ui/AppModal';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { createThemedStyles, theme } from '../../ui/theme';
 import { isExpoGo, requestPasswordReset, signInWithGoogle } from './auth';
@@ -78,9 +79,9 @@ export function AccountAuthActions({ onGoogleResult, onError }: Props) {
     <Pressable style={styles.forgot} onPress={() => { setMessage(''); setResetOpen(true); }} accessibilityRole="button">
       <Text style={styles.forgotText}>Esqueceu a senha?</Text>
     </Pressable>
-    <Modal visible={resetOpen} transparent animationType="fade" onRequestClose={() => setResetOpen(false)}>
+    <AppModal visible={resetOpen} onRequestClose={() => setResetOpen(false)}>
       <KeyboardAvoidingView style={styles.backdrop} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View style={styles.dialog}>
+        <ModalBubble style={styles.dialog}>
           <Text style={styles.title}>Recuperar senha</Text>
           <Text style={styles.description}>Enviaremos um link para o e-mail da sua conta.</Text>
           <TextInput style={styles.input} placeholder="Seu e-mail" placeholderTextColor={theme.subtle}
@@ -94,9 +95,9 @@ export function AccountAuthActions({ onGoogleResult, onError }: Props) {
             <Text style={styles.cancelText}>Fechar</Text>
           </Pressable>
           {isExpoGo ? <Text style={styles.hint}>Para abrir o link no app, teste uma build de desenvolvimento.</Text> : null}
-        </View>
+        </ModalBubble>
       </KeyboardAvoidingView>
-    </Modal>
+    </AppModal>
   </>;
 }
 

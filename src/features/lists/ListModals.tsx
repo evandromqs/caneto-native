@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Presence } from '../../ui/AppModal';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ModalSheet } from '../../ui/ModalSheet';
@@ -8,7 +9,7 @@ import type { List } from '../../data';
 
 type NewProps = { visible: boolean; busy: boolean; onClose: () => void; onCreate: (name: string) => Promise<void> };
 export function NewListModal({ visible, busy, onClose, onCreate }: NewProps) {
-  return visible ? <NewListDialog busy={busy} onClose={onClose} onCreate={onCreate} /> : null;
+  return <Presence visible={visible}><NewListDialog busy={busy} onClose={onClose} onCreate={onCreate} /></Presence>;
 }
 function NewListDialog({ busy, onClose, onCreate }: Omit<NewProps, 'visible'>) {
   const [name, setName] = useState('');
@@ -20,7 +21,7 @@ function NewListDialog({ busy, onClose, onCreate }: Omit<NewProps, 'visible'>) {
 
 type ListProps = { list: List | null; visible: boolean; ownerId: string; onClose: () => void; onRename: (name: string, store: string) => Promise<void>; onDuplicate: () => Promise<void>; onDelete: () => Promise<void>; onComplete: () => Promise<void>; onShare: () => void };
 export function ListActionsModal({ list, visible, ownerId, onClose, onRename, onDuplicate, onDelete, onComplete, onShare }: ListProps) {
-  return visible && list ? <ListActionsDialog key={list.id} list={list} ownerId={ownerId} onClose={onClose} onRename={onRename} onDuplicate={onDuplicate} onDelete={onDelete} onComplete={onComplete} onShare={onShare} /> : null;
+  return <Presence visible={!!(visible && list)}>{list ? <ListActionsDialog key={list.id} list={list} ownerId={ownerId} onClose={onClose} onRename={onRename} onDuplicate={onDuplicate} onDelete={onDelete} onComplete={onComplete} onShare={onShare} /> : null}</Presence>;
 }
 function ListActionsDialog({ list, ownerId, onClose, onRename, onDuplicate, onDelete, onComplete, onShare }: Omit<ListProps, 'visible' | 'list'> & { list: List }) {
   const [name, setName] = useState(list.name);

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Presence } from '../../ui/AppModal';
 import { Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
@@ -12,7 +13,7 @@ const EMOJIS = ['🛒', '🥑', '🍕', '🍎', '⚡', '👑', '🦁', '🚀', '
 const empty: Profile = { display_name: '', username: '', avatar_url: null, visibility: 'public', is_photo_public: true };
 
 export function ProfileModal({ visible, userId, email, onClose }: { visible: boolean; userId: string; email: string; onClose: () => void }) {
-  return visible ? <ProfileDialog key={userId} userId={userId} email={email} onClose={onClose} /> : null;
+  return <Presence visible={visible}><ProfileDialog key={userId} userId={userId} email={email} onClose={onClose} /></Presence>;
 }
 
 function ProfileDialog({ userId, email, onClose }: { userId: string; email: string; onClose: () => void }) {

@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
+import { AppModal } from '../../ui/AppModal';
 import {
   ActivityIndicator,
   Animated,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -90,10 +90,8 @@ export function UpdateModal({ visible, updateInfo, onClose }: UpdateModalProps) 
   };
 
   return (
-    <Modal
+    <AppModal
       visible={visible}
-      transparent
-      animationType="fade"
       onRequestClose={handleClose}
       statusBarTranslucent
       navigationBarTranslucent
@@ -208,7 +206,7 @@ export function UpdateModal({ visible, updateInfo, onClose }: UpdateModalProps) 
           </View>
         </ScrollView>
       </SafeAreaView>
-    </Modal>
+    </AppModal>
   );
 }
 

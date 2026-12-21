@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
+ import { AppModal, ModalBubble } from '../../ui/AppModal';
 import {
   Alert,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -120,15 +120,13 @@ export function FriendDetailsModal({
   };
 
   return (
-    <Modal
+    <AppModal
       visible={visible}
-      transparent
-      animationType="fade"
       onRequestClose={onClose}
       statusBarTranslucent
     >
       <View style={styles.overlay}>
-        <View style={styles.container}>
+        <ModalBubble style={styles.container}>
           {/* Header */}
           <View style={styles.header}>
             <View style={styles.profileRow}>
@@ -263,9 +261,9 @@ export function FriendDetailsModal({
               <Text style={styles.removeBtnText}>Desconectar amizade</Text>
             </Pressable>
           </View>
-        </View>
+        </ModalBubble>
       </View>
-    </Modal>
+    </AppModal>
   );
 }
 

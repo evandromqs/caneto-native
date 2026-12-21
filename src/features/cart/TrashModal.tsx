@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Presence } from '../../ui/AppModal';
 import {
   ActivityIndicator,
   Alert,
@@ -27,7 +28,7 @@ export interface TrashModalProps {
 }
 
 export function TrashModal(props: TrashModalProps) {
-  return props.visible ? <TrashDialog {...props} /> : null;
+  return <Presence visible={props.visible}><TrashDialog {...props} /></Presence>;
 }
 
 function TrashDialog({

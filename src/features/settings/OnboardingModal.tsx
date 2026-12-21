@@ -1,11 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
+ import { AppModal, ModalBubble } from '../../ui/AppModal';
 import {
   AccessibilityInfo,
   ActivityIndicator,
   BackHandler,
   Keyboard,
   KeyboardAvoidingView,
-  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -223,17 +223,15 @@ export function OnboardingModal({
   const nextLabel = saving ? 'Salvando...' : step === 2 ? 'Começar a usar' : 'Continuar';
 
   return (
-    <Modal
+    <AppModal
       visible={visible}
-      transparent
-      animationType="fade"
       onRequestClose={() => { if (!saving && step === 0 && !required) onClose(); }}
       statusBarTranslucent
       navigationBarTranslucent
     >
       <SafeAreaView style={[styles.overlay, keyboardHeight > 0 && { paddingBottom: keyboardHeight }]} edges={['top', 'bottom', 'left', 'right']}>
         <KeyboardAvoidingView style={styles.keyboard} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <View style={styles.dialog} accessibilityViewIsModal>
+          <ModalBubble style={styles.dialog} accessibilityViewIsModal>
             <View style={styles.topBar}>
               <View
                 style={styles.progress}
@@ -391,10 +389,10 @@ export function OnboardingModal({
                     </>}
               </Pressable>
             </View>
-          </View>
+          </ModalBubble>
         </KeyboardAvoidingView>
       </SafeAreaView>
-    </Modal>
+    </AppModal>
   );
 }
 

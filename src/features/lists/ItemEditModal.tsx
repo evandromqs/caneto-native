@@ -1,10 +1,10 @@
 import { useRef, useState } from 'react';
+ import { AppModal, ModalBubble } from '../../ui/AppModal';
 import {
   ActivityIndicator,
   Alert,
   Image,
   KeyboardAvoidingView,
-  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -319,7 +319,7 @@ function ItemEditDialog({
   const eanSummary = !isEanClean ? 'Sem EAN · escaneie' : isEanValid ? 'Verificar EAN' : 'Confira o EAN';
 
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
+    <AppModal visible onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
       <SafeAreaView style={styles.overlay} edges={['top', 'bottom', 'left', 'right']}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="Fechar janela" />
 
@@ -610,10 +610,10 @@ function ItemEditDialog({
         {/* ======================================================== */}
         {cameraGate}
         {isKeypadOpen && (
-          <Modal transparent animationType="fade" visible={isKeypadOpen} onRequestClose={() => setIsKeypadOpen(false)}>
+          <AppModal visible={isKeypadOpen} onRequestClose={() => setIsKeypadOpen(false)}>
             <View style={styles.keypadOverlay}>
               <Pressable style={StyleSheet.absoluteFill} onPress={() => setIsKeypadOpen(false)} />
-              <View style={styles.keypadCard}>
+              <ModalBubble style={styles.keypadCard}>
                 <View style={styles.keypadHeader}>
                   <Text style={styles.keypadModeTitle}>
                     {keypadMode === 'price' ? 'Preço (R$)' : 'Código de barras'}
@@ -670,16 +670,16 @@ function ItemEditDialog({
                     <Text style={styles.keypadConfirmText}>Concluir</Text>
                   </Pressable>
                 </View>
-              </View>
+              </ModalBubble>
             </View>
-          </Modal>
+          </AppModal>
         )}
 
         {/* ======================================================== */}
         {/* 📷 MODAL BARCODE SCANNER RÁPIDO COM CAMERA */}
         {/* ======================================================== */}
         {isBarcodeScannerOpen && (
-          <Modal transparent animationType="slide" visible={isBarcodeScannerOpen} onRequestClose={() => setIsBarcodeScannerOpen(false)}>
+          <AppModal fullscreen visible={isBarcodeScannerOpen} onRequestClose={() => setIsBarcodeScannerOpen(false)}>
             <SafeAreaView style={styles.scannerModalOverlay}>
               <View style={styles.scannerHeader}>
                 <Text style={styles.scannerTitle}>Escanear código de barras</Text>
@@ -709,17 +709,17 @@ function ItemEditDialog({
               </View>
               <Text style={styles.scannerHint}>Centralize a linha no código de barras do produto</Text>
             </SafeAreaView>
-          </Modal>
+          </AppModal>
         )}
 
         {/* ======================================================== */}
         {/* 🖼️ MODAL PREVIEW DA FOTO DA ETIQUETA */}
         {/* ======================================================== */}
         {isLabelPreviewOpen && labelPhoto && (
-          <Modal transparent animationType="fade" visible={isLabelPreviewOpen} onRequestClose={() => setIsLabelPreviewOpen(false)}>
+          <AppModal visible={isLabelPreviewOpen} onRequestClose={() => setIsLabelPreviewOpen(false)}>
             <View style={styles.labelPreviewOverlay}>
               <Pressable style={StyleSheet.absoluteFill} onPress={() => setIsLabelPreviewOpen(false)} />
-              <View style={styles.labelPreviewCard}>
+              <ModalBubble style={styles.labelPreviewCard}>
                 <View style={styles.labelPreviewHeader}>
                   <Text style={styles.labelPreviewTitle}>Foto da etiqueta de preço</Text>
                   <Pressable onPress={() => setIsLabelPreviewOpen(false)}>
@@ -739,19 +739,19 @@ function ItemEditDialog({
                     <Text style={styles.labelRemoveText}>Remover foto da etiqueta</Text>
                   </Pressable>
                 </View>
-              </View>
+              </ModalBubble>
             </View>
-          </Modal>
+          </AppModal>
         )}
 
         {/* ======================================================== */}
         {/* 📦 MODAL SELETOR DE UNIDADE */}
         {/* ======================================================== */}
         {unitPickerOpen && (
-          <Modal transparent animationType="fade" visible={unitPickerOpen} onRequestClose={() => setUnitPickerOpen(false)}>
+          <AppModal visible={unitPickerOpen} onRequestClose={() => setUnitPickerOpen(false)}>
             <View style={styles.keypadOverlay}>
               <Pressable style={StyleSheet.absoluteFill} onPress={() => setUnitPickerOpen(false)} />
-              <View style={styles.unitPickerCard}>
+              <ModalBubble style={styles.unitPickerCard}>
                 <Text style={styles.unitPickerTitle}>Selecione a Unidade</Text>
                 <View style={styles.unitGrid}>
                   {UNITS.map(u => (
@@ -767,12 +767,12 @@ function ItemEditDialog({
                     </Pressable>
                   ))}
                 </View>
-              </View>
+              </ModalBubble>
             </View>
-          </Modal>
+          </AppModal>
         )}
       </SafeAreaView>
-    </Modal>
+    </AppModal>
   );
 }
 

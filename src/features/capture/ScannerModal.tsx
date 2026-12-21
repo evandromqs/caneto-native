@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+ import { AppModal, ModalBubble, Presence } from '../../ui/AppModal';
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { CameraView, type BarcodeScanningResult } from 'expo-camera';
 import { useCameraGate } from '../../ui/PermissionGate';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import { CANETO_API } from '../../core/api';
 import { parseNfceQrCode } from '../../core/scanner/nfce';
+import { fetchNfceHtmlOnDevice } from '../../core/scanner/sefazClient';
 import { assertCanScan, consumeAiScan, readScanQuota, recordLocalAiScan, type ScanQuota } from '../../core/scanner/quota';
 import { canetoData } from '../../core/data/supabaseAdapter';
 import { supabase } from '../../supabase';
@@ -41,7 +43,7 @@ export function ScannerModal({ visible, userId, purpose = 'items', onClose, onCo
   onClose: () => void;
   onConfirm: (result: CaptureResult, options?: { openEdit?: boolean }) => Promise<void>;
 }) {
-  return visible ? <ScannerDialog key={purpose} userId={userId} purpose={purpose} onClose={onClose} onConfirm={onConfirm} /> : null;
+  return <Presence visible={visible}><ScannerDialog key={purpose} userId={userId} purpose={purpose} onClose={onClose} onConfirm={onConfirm} /></Presence>;
 }
 
 function ScannerDialog({ userId, purpose, onClose, onConfirm }: {
@@ -162,9 +164,11 @@ function ScannerDialog({ userId, purpose, onClose, onConfirm }: {
         let detailError = '';
         try {
           assertCanScan(quota);
+          // A SEFAZ bloqueia o servidor; baixamos a nota aqui no celular e o backend só interpreta o HTML.
+          const html = await fetchNfceHtmlOnDevice(parsed.urlConsulta);
           const response = await fetch(`${CANETO_API}/api/invoices/parse`, {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ url: parsed.urlConsulta || parsed.chaveAcesso }),
+            body: JSON.stringify({ url: parsed.urlConsulta || parsed.chaveAcesso, ...(html ? { html } : {}) }),
           });
           const body = await response.json() as { ok?: boolean; error?: string; totalAmount?: number; items?: { name?: string; quantity?: number; unit?: string; price?: number; categoryId?: string }[] };
           if (parsed.cnpj) {
@@ -209,10 +213,10 @@ function ScannerDialog({ userId, purpose, onClose, onConfirm }: {
     } finally { setBusy(false); }
   };
 
-  return <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+  return <AppModal fullscreen visible onRequestClose={onClose} statusBarTranslucent>
     <View style={styles.floatingOverlay}>
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="Fechar câmera" />
-      <View style={styles.floatingCard}>
+      <ModalBubble style={styles.floatingCard}>
         <View style={styles.header}>
           <View style={styles.scannerMark}><Ionicons name="scan-outline" size={17} color="#8FABFF" /></View>
           <View style={styles.headerText}>
@@ -294,9 +298,9 @@ function ScannerDialog({ userId, purpose, onClose, onConfirm }: {
         </Pressable>
       )}
     </ScrollView>}
-      </View>
+      </ModalBubble>
     </View>
-  </Modal>;
+  </AppModal>;
 }
 
 const styles = createThemedStyles(theme => StyleSheet.create({

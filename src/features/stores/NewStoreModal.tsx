@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { Presence } from '../../ui/AppModal';
 import { ActivityIndicator, Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { CameraView } from 'expo-camera';
 import { useCameraGate } from '../../ui/PermissionGate';
@@ -16,7 +17,7 @@ import { useDeviceLocation } from './useDeviceLocation';
 const categories = STORE_CATEGORIES.filter(entry => entry.id !== 'all');
 
 export function NewStoreModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
-  return visible ? <NewStoreDialog onClose={onClose} /> : null;
+  return <Presence visible={visible}><NewStoreDialog onClose={onClose} /></Presence>;
 }
 
 function NewStoreDialog({ onClose }: { onClose: () => void }) {

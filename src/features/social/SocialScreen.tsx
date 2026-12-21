@@ -1,6 +1,7 @@
 import { useState } from 'react';
+import { AppModal } from '../../ui/AppModal';
 import { Ionicons } from '@expo/vector-icons';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppButton } from '../../ui/primitives';
 import { createThemedStyles, theme } from '../../ui/theme';
@@ -157,12 +158,12 @@ export function SocialScreen(props: SocialScreenProps) {
         <AppButton label="Acessar outra lista" icon={<Ionicons name="qr-code-outline" size={20} color="#FFFFFF" />} onPress={props.onOpenJoin} style={styles.joinButton} />
       </View>
     )}
-    <Modal visible={allFriendsOpen} transparent animationType="fade" onRequestClose={() => setAllFriendsOpen(false)}>
+    <AppModal visible={allFriendsOpen} onRequestClose={() => setAllFriendsOpen(false)}>
       <Pressable style={styles.modalShade} onPress={() => setAllFriendsOpen(false)}><View style={styles.modalCard}>
         <Text style={styles.sectionTitle}>Todos os amigos</Text><ScrollView>{accepted.map(friend => <Pressable key={friend.id} style={styles.personRow} onPress={() => { setAllFriendsOpen(false); props.onOpenFriend?.(friend); }}><Avatar name={friend.name} url={friend.avatarUrl} online={friend.online} /><View style={styles.personInfo}><Text style={styles.personName} numberOfLines={1}>{friend.name}</Text><Text style={styles.personSub} numberOfLines={1}>@{friend.username}</Text></View><Ionicons name="chevron-forward" size={18} color={theme.muted} /></Pressable>)}</ScrollView>
         <Pressable onPress={() => setAllFriendsOpen(false)}><Text style={styles.more}>Fechar</Text></Pressable>
       </View></Pressable>
-    </Modal>
+    </AppModal>
   </View>;
 }
 

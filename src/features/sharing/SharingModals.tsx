@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Image, Modal, Pressable, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+ import { AppModal, ModalBubble, Presence } from '../../ui/AppModal';
+import { Image, Pressable, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import { CameraView } from 'expo-camera';
 import { useCameraGate } from '../../ui/PermissionGate';
 import { Ionicons } from '@expo/vector-icons';
@@ -18,7 +19,7 @@ function extractShareCode(raw: string): string {
 }
 
 export function JoinListModal({ visible, onClose, onJoin }: { visible: boolean; onClose: () => void; onJoin: (code: string) => Promise<'joined' | 'pending'> }) {
-  return visible ? <JoinListDialog onClose={onClose} onJoin={onJoin} /> : null;
+  return <Presence visible={visible}><JoinListDialog onClose={onClose} onJoin={onJoin} /></Presence>;
 }
 
 function JoinListDialog({ onClose, onJoin }: { onClose: () => void; onJoin: (code: string) => Promise<'joined' | 'pending'> }) {
@@ -97,8 +98,8 @@ function JoinListDialog({ onClose, onJoin }: { onClose: () => void; onJoin: (cod
       {!!message && <Text style={styles.message}>{message}</Text>}
       {gate}
 
-      <Modal visible={scannerOpen} animationType="slide" onRequestClose={() => setScannerOpen(false)} statusBarTranslucent>
-        <View style={styles.scannerRoot}>
+      <AppModal fullscreen visible={scannerOpen} onRequestClose={() => setScannerOpen(false)} statusBarTranslucent>
+        <ModalBubble style={styles.scannerRoot}>
           <CameraView
             style={StyleSheet.absoluteFill}
             facing="back"
@@ -122,14 +123,14 @@ function JoinListDialog({ onClose, onJoin }: { onClose: () => void; onJoin: (cod
               <Text style={styles.primaryText}>Fechar câmera</Text>
             </Pressable>
           </View>
-        </View>
-      </Modal>
+        </ModalBubble>
+      </AppModal>
     </ModalSheet>
   );
 }
 
 export function ShareListModal({ visible, list, onClose, onChanged }: { visible: boolean; list: List | null; onClose: () => void; onChanged: () => Promise<void> }) {
-  return visible && list ? <ShareListDialog key={list.id} list={list} onClose={onClose} onChanged={onChanged} /> : null;
+  return <Presence visible={!!(visible && list)}>{list ? <ShareListDialog key={list.id} list={list} onClose={onClose} onChanged={onChanged} /> : null}</Presence>;
 }
 
 function ShareListDialog({ list, onClose, onChanged }: { list: List; onClose: () => void; onChanged: () => Promise<void> }) {

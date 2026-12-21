@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Presence } from '../../ui/AppModal';
 import { Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { ShoppingList } from '../../core/models/caneto';
@@ -23,7 +24,7 @@ export interface ListManagerModalProps {
 }
 
 export function ListManagerModal(props: ListManagerModalProps) {
-  return props.visible ? <ListManagerDialog {...props} /> : null;
+  return <Presence visible={props.visible}><ListManagerDialog {...props} /></Presence>;
 }
 
 function ListManagerDialog({ lists, activeListId, onClose, onSelectList, onCreateList, onRenameList, onDuplicateList, onDeleteList }: ListManagerModalProps) {

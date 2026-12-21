@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
+ import { AppModal, ModalBubble } from '../../ui/AppModal';
 import {
   Alert,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -90,15 +90,13 @@ export function StatsDetailsModal({
   if (!visible) return null;
 
   return (
-    <Modal
+    <AppModal
       visible={visible}
-      transparent
-      animationType="fade"
       onRequestClose={onClose}
       statusBarTranslucent
     >
       <View style={styles.overlay}>
-        <View style={styles.container}>
+        <ModalBubble style={styles.container}>
           {/* Header */}
           <View style={styles.header}>
             <View style={styles.headerLeft}>
@@ -323,9 +321,9 @@ export function StatsDetailsModal({
               <Text style={styles.closeFooterBtnText}>Fechar</Text>
             </Pressable>
           </View>
-        </View>
+        </ModalBubble>
       </View>
-    </Modal>
+    </AppModal>
   );
 }
 

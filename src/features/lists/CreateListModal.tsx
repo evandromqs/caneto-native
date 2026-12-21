@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Alert, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+ import { AppModal, ModalBubble, Presence } from '../../ui/AppModal';
+import { Alert, Keyboard, KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { AppButton } from '../../ui/primitives';
@@ -20,7 +21,7 @@ export interface CreateListModalProps {
 const numberWords = ['Zero', 'Um', 'Dois', 'Três', 'Quatro', 'Cinco', 'Seis', 'Sete', 'Oito', 'Nove', 'Dez', 'Onze', 'Doze', 'Treze', 'Catorze', 'Quinze'];
 
 export function CreateListModal(props: CreateListModalProps) {
-  return props.visible ? <CreateListDialog {...props} /> : null;
+  return <Presence visible={props.visible}><CreateListDialog {...props} /></Presence>;
 }
 
 function CreateListDialog({ listCount, onClose, onCreate, onJoinList, onScanList }: CreateListModalProps) {
@@ -49,11 +50,11 @@ function CreateListDialog({ listCount, onClose, onCreate, onJoinList, onScanList
     catch (error) { Alert.alert('Não foi possível concluir', getErrorMessage(error)); }
     finally { setBusy(false); }
   };
-  return <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
+  return <AppModal visible onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
     <SafeAreaView style={[styles.overlay, keyboardHeight > 0 && { paddingBottom: keyboardHeight + 12 }]} edges={['top', 'bottom', 'left', 'right']}>
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="Fechar nova lista" />
       <KeyboardAvoidingView style={styles.keyboardArea} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View style={styles.panel} accessibilityViewIsModal accessibilityLabel="Nova lista">
+        <ModalBubble style={styles.panel} accessibilityViewIsModal accessibilityLabel="Nova lista">
           {(!!onScanList || !!onJoinList) && <View style={styles.shortcutRow}>
             {!!onScanList && <AppButton label="Escanear lista" variant="secondary" icon={<Ionicons name="camera-outline" size={17} color={theme.blueText} />} disabled={busy} style={styles.shortcut} textStyle={styles.shortcutText} onPress={() => void run(onScanList)} />}
             {!!onJoinList && <AppButton label="Lista do Amigo" variant="secondary" icon={<Ionicons name="key-outline" size={17} color={theme.blueText} />} disabled={busy} style={styles.shortcut} textStyle={styles.shortcutText} onPress={() => void run(onJoinList)} />}
@@ -63,10 +64,10 @@ function CreateListDialog({ listCount, onClose, onCreate, onJoinList, onScanList
             <AppButton label="Fechar" variant="secondary" icon={<Ionicons name="close" size={17} color={theme.ink} />} disabled={busy} onPress={onClose} style={styles.footerButton} />
             <AppButton label="Criar Lista" icon={<Ionicons name="add" size={18} color={theme.surface} />} loading={busy} onPress={() => void run(() => onCreate(name.trim() || defaultName))} style={styles.footerButton} />
           </View>
-        </View>
+        </ModalBubble>
       </KeyboardAvoidingView>
     </SafeAreaView>
-  </Modal>;
+  </AppModal>;
 }
 
 const styles = createThemedStyles(theme => StyleSheet.create({
