@@ -24,6 +24,20 @@ interface VersionItem {
 
 const VERSIONS: VersionItem[] = [
   {
+    version: 'v1.3.3',
+    date: '21 de Dezembro de 2026',
+    title: 'Primeiro acesso mais rápido e permissões mais claras',
+    highlights: [
+      { tag: 'novo', text: 'Guia de boas-vindas em 3 passos, com opção de pular e o botão Voltar do Android funcionando.' },
+      { tag: 'novo', text: 'Sua primeira lista já é criada ao terminar o guia, pronta para adicionar itens.' },
+      { tag: 'melhoria', text: 'Câmera e localização são pedidas só na hora de usar, com atalho para Abrir ajustes se estiverem bloqueadas.' },
+      { tag: 'correcao', text: 'Sair de uma lista vazia ou finalizar uma compra não cria nem apaga listas sozinho.' },
+      { tag: 'correcao', text: 'Excluir conta agora mostra o erro real quando algo falha, em vez de dizer que deu certo.' },
+      { tag: 'correcao', text: 'O perfil Discreto não vira Público ao concluir o guia, e o GPS não fica ligado ao sair de Locais.' },
+      { tag: 'design', text: 'Texto de exemplo dos campos mais claro e abertura do app mais rápida.' },
+    ],
+  },
+  {
     version: 'v1.3.2',
     date: '15 de Dezembro de 2026',
     title: 'Listas compartilhadas ao vivo, boas-vindas e telas mais limpas',

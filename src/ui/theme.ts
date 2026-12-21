@@ -9,6 +9,8 @@ export const lightPalette = {
   blueSoft: '#E8EEFF',
   /** Azul para textos e ícones: mantém contraste legível no tema escuro. */
   blueText: '#0943F1',
+  /** Verde para texto pequeno (contraste AA sobre superfícies claras). */
+  successText: '#047857',
   background: '#F8FAFC',
   surface: '#FFFFFF',
   surfaceMuted: '#F1F5F9',
@@ -16,7 +18,7 @@ export const lightPalette = {
   inkStrong: '#020817',
   muted: '#475569',
   subtle: '#64748B',
-  placeholder: '#334155',
+  placeholder: '#64748B',
   border: '#E2E8F0',
   borderStrong: '#CBD5E1',
   danger: '#DC2626',
@@ -33,6 +35,7 @@ export const darkPalette = {
   blueLight: '#7C9CFF',
   blueSoft: 'rgba(9, 67, 241, 0.22)',
   blueText: '#8FABFF',
+  successText: '#34D399',
   background: '#080D1A',
   surface: '#0F172A',
   surfaceMuted: '#1E293B',

@@ -14,7 +14,8 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { CameraView, useCameraPermissions } from 'expo-camera';
+import { CameraView } from 'expo-camera';
+import { useCameraGate } from '../../ui/PermissionGate';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import type { Item } from '../../data';
@@ -89,7 +90,7 @@ function ItemEditDialog({
   const barcodeHandledRef = useRef(false);
   const [isLabelPreviewOpen, setIsLabelPreviewOpen] = useState(false);
   const [loadingDetails, setLoadingDetails] = useState(false);
-  const [permission, requestPermission] = useCameraPermissions();
+  const { ensureCamera, gate: cameraGate } = useCameraGate();
 
   const numericPrice = price.trim() ? Number(price.replace(',', '.')) : null;
 
@@ -239,13 +240,7 @@ function ItemEditDialog({
 
   const openBarcodeScanner = async () => {
     if (isCompleted) return;
-    if (!permission?.granted) {
-      const grant = await requestPermission();
-      if (!grant.granted) {
-        Alert.alert('Permissão necessária', 'Permita o acesso à câmera para ler o código de barras.');
-        return;
-      }
-    }
+    if (!(await ensureCamera('Precisamos da câmera para ler o código de barras.'))) return;
     setIsKeypadOpen(false);
     barcodeHandledRef.current = false;
     setIsBarcodeScannerOpen(true);
@@ -613,6 +608,7 @@ function ItemEditDialog({
         {/* ======================================================== */}
         {/* 🔢 MODAL TECLADO NUMÉRICO (BRL & EAN) */}
         {/* ======================================================== */}
+        {cameraGate}
         {isKeypadOpen && (
           <Modal transparent animationType="fade" visible={isKeypadOpen} onRequestClose={() => setIsKeypadOpen(false)}>
             <View style={styles.keypadOverlay}>

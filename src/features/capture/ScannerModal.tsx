@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
+import { CameraView, type BarcodeScanningResult } from 'expo-camera';
+import { useCameraGate } from '../../ui/PermissionGate';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import { CANETO_API } from '../../core/api';
@@ -50,7 +51,7 @@ function ScannerDialog({ userId, purpose, onClose, onConfirm }: {
   onConfirm: (result: CaptureResult, options?: { openEdit?: boolean }) => Promise<void>;
 }) {
   const camera = useRef<CameraView>(null);
-  const [permission, requestPermission] = useCameraPermissions();
+  const { granted: cameraGranted, blocked, request } = useCameraGate();
   const [mode] = useState<Mode>(purpose === 'receipt' ? 'invoice' : 'ean');
   const [torch, setTorch] = useState(false);
   const [quota, setQuota] = useState<ScanQuota | null>(null);
@@ -222,7 +223,7 @@ function ScannerDialog({ userId, purpose, onClose, onConfirm }: {
         </View>
 
         {!draft ? <View style={styles.captureArea}>
-          {!permission?.granted ? <View style={styles.permissionCard}><View style={styles.permissionIcon}><Ionicons name="camera-outline" size={30} color="#8FABFF" /></View><Text style={styles.permissionTitle}>A câmera precisa de permissão</Text><Text style={styles.permissionText}>Use a câmera para ler códigos e reconhecer produtos.</Text><Pressable style={styles.permissionButton} onPress={() => void requestPermission()}><Text style={styles.primaryText}>Permitir câmera</Text></Pressable></View> : <>
+          {!cameraGranted ? <View style={styles.permissionCard}><View style={styles.permissionIcon}><Ionicons name="camera-outline" size={30} color="#8FABFF" /></View><Text style={styles.permissionTitle}>{blocked ? 'Câmera desativada' : 'Precisamos da sua câmera'}</Text><Text style={styles.permissionText}>{blocked ? 'Ative a câmera nas permissões do Caneto para ler códigos, notas e reconhecer produtos.' : 'Usamos a câmera só para ler códigos, notas fiscais e reconhecer produtos. Nada é gravado sem você confirmar.'}</Text><Pressable style={styles.permissionButton} onPress={() => void request()} accessibilityRole="button"><Text style={styles.primaryText}>{blocked ? 'Abrir ajustes' : 'Permitir câmera'}</Text></Pressable><Pressable onPress={onClose} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}><Text style={styles.permissionText}>Agora não</Text></Pressable></View> : <>
             <View style={styles.cameraFrame}>
               <CameraView ref={camera} style={styles.camera} facing="back" enableTorch={torch} barcodeScannerSettings={{ barcodeTypes: purpose === 'receipt' ? ['qr'] : ['ean13', 'ean8', 'upc_a', 'upc_e', 'code128', 'qr'] }} onBarcodeScanned={event => { void onBarcode(event); }} />
               <View style={styles.cameraOverlay} pointerEvents="none">

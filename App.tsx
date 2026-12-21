@@ -140,7 +140,7 @@ export default function App() {
   const [tabOpacity] = useState(() => new Animated.Value(1));
 
   useEffect(() => {
-    const timer = setTimeout(() => setLaunchReady(true), 2000);
+    const timer = setTimeout(() => setLaunchReady(true), 900);
     const fontTimer = setTimeout(() => setFontTimeout(true), 2200);
     return () => {
       clearTimeout(timer);
@@ -440,7 +440,7 @@ export default function App() {
     if (Platform.OS !== 'android' || !session) return;
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       if (changelogOpen) { setChangelogOpen(false); return true; }
-      if (onboardingOpen) { if (!onboardingRequired) setOnboardingOpen(false); return true; }
+      if (onboardingOpen) return false; // o próprio OnboardingModal trata o Voltar (passo anterior / fechar)
       if (statsOpen) { setStatsOpen(false); return true; }
       if (selectedFriend) { setSelectedFriend(null); return true; }
       if (feedbackOpen) { setFeedbackOpen(false); return true; }
@@ -454,19 +454,7 @@ export default function App() {
 
   function leaveSelectedList() {
     if (pendingDeletedItemRef.current) void handleCommitDelete(pendingDeletedItemRef.current.item);
-    const current = lists.find(row => row.id === selectedId);
     setSelectedId(null);
-    if (
-      current &&
-      !current.is_completed &&
-      (current.permission ?? 'owner') === 'owner' &&
-      current.items.length === 0 &&
-      !current.store_id &&
-      !current.store_name
-    ) {
-      setLists(prev => prev.filter(row => row.id !== current.id));
-      void removeList(current.id).catch(() => undefined);
-    }
   }
 
   async function authenticate() {
@@ -743,7 +731,7 @@ export default function App() {
         if (list.store_id) catalog[list.store_id] = [...(catalog[list.store_id] ?? []), ...list.items];
         return catalog;
       }, {})} savedStores={lists
-        .filter(list => !!list.store_id && !!(list.store_name ?? '').trim() && list.items.length > 0 && !/giant food/i.test(list.store_name ?? '') && !/ashburn/i.test(list.domain?.storeAddress ?? ''))
+        .filter(list => !!list.store_id && !!(list.store_name ?? '').trim() && list.items.length > 0)
         .map(list => {
           const isCommunityUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(list.store_id ?? '');
           return {
@@ -834,15 +822,16 @@ export default function App() {
           try {
             const { data: { session: currentSession } } = await supabase.auth.getSession();
             const token = currentSession?.access_token ?? session.access_token;
-            if (token) {
-              await fetch(`${CANETO_API}/api/account/delete`, {
-                method: 'POST',
-                headers: { Authorization: `Bearer ${token}` },
-              }).catch(() => {});
+            if (!token) throw new Error('Sessão expirada. Entre de novo para excluir a conta.');
+            const response = await fetch(`${CANETO_API}/api/account/delete`, {
+              method: 'POST',
+              headers: { Authorization: `Bearer ${token}` },
+            }).catch(() => null);
+            if (!response) throw new Error('Sem conexão. Nada foi apagado. Tente de novo.');
+            if (!response.ok) {
+              const body = await response.json().catch(() => null) as { error?: string } | null;
+              throw new Error(body?.error || 'Não foi possível excluir a conta. Nada foi apagado.');
             }
-            await supabase.from('lists').delete().eq('user_id', session.user.id);
-            await supabase.from('purchase_history').delete().eq('user_id', session.user.id);
-            await supabase.from('profiles').delete().eq('id', session.user.id);
             bindSyncUser('');
             await supabase.auth.signOut();
             Alert.alert('Conta excluída', 'Seus dados foram removidos e sua sessão foi encerrada.');
@@ -926,8 +915,7 @@ export default function App() {
     <PaymentModal visible={modal === 'payment'} list={modalList} userId={session.user.id} onClose={() => setModal(null)} onConfirm={async (method, receipt: PurchaseReceipt) => {
       if (!modalList) return;
       await finishPurchase(modalList, session.user.id, method, receipt);
-      const nextOpen = lists.find(row => row.id !== modalList.id && !row.is_completed && row.domain?.permission !== 'viewer');
-      setSelectedId(nextOpen ? nextOpen.id : await createList(session.user.id, 'Minha Lista de Compras'));
+      setSelectedId(null);
       await refresh(session.user.id);
       setModal(null);
     }} />
@@ -1093,8 +1081,19 @@ export default function App() {
           preferences: nextPrefs,
           updatedAt: Date.now(),
         }));
+        const firstRun = onboardingRequired;
         setOnboardingRequired(false);
         setOnboardingOpen(false);
+        // Primeira ação guiada: quem acabou de entrar e não tem listas já começa numa lista pronta.
+        if (firstRun && lists.length === 0) {
+          try {
+            const id = await createList(session.user.id, 'Minha primeira lista');
+            await refresh(session.user.id);
+            setSelectedId(id);
+          } catch (error) {
+            console.warn('Não foi possível criar a primeira lista:', getErrorMessage(error));
+          }
+        }
       }}
       onClose={() => { if (!onboardingRequired) setOnboardingOpen(false); }}
     />

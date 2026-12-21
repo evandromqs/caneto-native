@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { CameraView, useCameraPermissions } from 'expo-camera';
+import { CameraView } from 'expo-camera';
+import { useCameraGate } from '../../ui/PermissionGate';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../../supabase';
@@ -21,7 +22,7 @@ export function NewStoreModal({ visible, onClose }: { visible: boolean; onClose:
 function NewStoreDialog({ onClose }: { onClose: () => void }) {
   const location = useDeviceLocation(true);
   const camera = useRef<CameraView>(null);
-  const [permission, requestPermission] = useCameraPermissions();
+  const { ensureCamera, gate: cameraGate } = useCameraGate();
   const [step, setStep] = useState<0 | 1 | 2>(0);
   const [cameraOpen, setCameraOpen] = useState(false);
   const [name, setName] = useState('');
@@ -171,6 +172,7 @@ function NewStoreDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <ModalSheet visible title="Novo local" subtitle={subtitle} hideCloseButton centerTitle onClose={onClose} footer={footer}>
+      {cameraGate}
       {done ? (
         <View style={styles.doneBox}>
           <View style={styles.doneIcon}>
@@ -259,14 +261,7 @@ function NewStoreDialog({ onClose }: { onClose: () => void }) {
                   <Pressable
                     style={[styles.primary, styles.flex1]}
                     onPress={() => {
-                      if (!permission?.granted) {
-                        void requestPermission().then(next => {
-                          if (next.granted) setCameraOpen(true);
-                          else setError('Permita a câmera para fotografar o local.');
-                        });
-                      } else {
-                        setCameraOpen(true);
-                      }
+                      void ensureCamera('Precisamos da câmera para fotografar o local.').then(ok => { if (ok) setCameraOpen(true); });
                     }}
                   >
                     <Ionicons name="camera-outline" size={18} color="white" />

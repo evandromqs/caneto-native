@@ -16,6 +16,7 @@ import { linkStoreToList, loadStoreDetails, loadStorePrices, searchStores } from
 import { OsmMap } from './OsmMap';
 import { NewStoreModal } from './NewStoreModal';
 import { useDeviceLocation } from './useDeviceLocation';
+import { openAppSettings } from '../../ui/PermissionGate';
 import { searchProductSuggestions } from '../products/search';
 import type { Item } from '../../data';
 
@@ -28,7 +29,7 @@ const STORE_DETAILS_CACHE_KEY = 'caneto.stores.details.v2';
 const PRODUCT_PHOTO_CACHE_KEY = 'caneto.products.photos.v1';
 const STORE_QUERY_TTL_MS = 1000 * 60 * 5;
 const storeQueryCache = new Map<string, { at: number; rows: Store[] }>();
-const isValidStoreRow = (store: Store) => !/giant food/i.test(store.name) && !/ashburn/i.test(store.address ?? '');
+const isValidStoreRow = (store: Store) => !!store.name?.trim();
 
 const productPhotoKey = (price: StorePrice) =>
   (price.ean && /^\d{8,14}$/.test(price.ean.trim()) ? `ean:${price.ean.trim()}` : `name:${price.canonical_name || normalizeStoreText(price.product_name)}`);
@@ -210,7 +211,10 @@ export function StoreExplorer({ onSelectStore, onAddProduct, availableLists, onI
   const markers = featured.flatMap(store => store.lat != null && store.lon != null ? [{ id: store.id, name: store.name, lat: store.lat, lng: store.lon }] : []);
   return <View style={mode === 'picker' ? styles.pickerExplorer : styles.explorer}>
     {mode === 'explore' && <OsmMap user={activeCoordinates} markers={markers} onSelect={id => setSelected(featured.find(store => store.id === id) ?? null)} />}
-    {mode === 'explore' && !!device.message && <Text style={styles.noticeText}>{device.message}</Text>}
+    {mode === 'explore' && !!device.message && <View style={styles.notice}>
+      <Text style={styles.noticeText}>{device.message}</Text>
+      {device.status === 'denied' && <Pressable onPress={device.canAskAgain ? device.retry : openAppSettings} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}><Text style={styles.retry}>{device.canAskAgain ? 'Permitir localização' : 'Abrir ajustes'}</Text></Pressable>}
+    </View>}
     {mode === 'explore' && searchControl}
     {mode === 'explore' && <View style={styles.resultsHeading}><Ionicons name="storefront-outline" size={18} color={theme.blueLight} /><Text style={styles.resultsTitle}>{query || !activeCoordinates ? 'Locais encontrados' : 'Locais próximos encontrados'} ({featured.length})</Text>{loading && <ActivityIndicator size="small" color={theme.blueLight} />}</View>}
     {!!error && <View style={styles.notice}><Text style={styles.noticeText}>{error}</Text><Pressable onPress={() => setRetry(value => value + 1)}><Text style={styles.retry}>Tentar novamente</Text></Pressable></View>}

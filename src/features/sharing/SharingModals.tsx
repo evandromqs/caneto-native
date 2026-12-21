@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Image, Modal, Pressable, Share, StyleSheet, Text, TextInput, View } from 'react-native';
-import { CameraView, useCameraPermissions } from 'expo-camera';
+import { CameraView } from 'expo-camera';
+import { useCameraGate } from '../../ui/PermissionGate';
 import { Ionicons } from '@expo/vector-icons';
 import { ModalSheet } from '../../ui/ModalSheet';
 import { createThemedStyles, theme } from '../../ui/theme';
@@ -26,7 +27,7 @@ function JoinListDialog({ onClose, onJoin }: { onClose: () => void; onJoin: (cod
   const [message, setMessage] = useState('');
   const [scannerOpen, setScannerOpen] = useState(false);
   const scanHandledRef = useRef(false);
-  const [permission, requestPermission] = useCameraPermissions();
+  const { ensureCamera, gate } = useCameraGate();
 
   const submitCode = async (targetCode: string) => {
     const clean = extractShareCode(targetCode);
@@ -46,13 +47,7 @@ function JoinListDialog({ onClose, onJoin }: { onClose: () => void; onJoin: (cod
 
   const openQrScanner = async () => {
     setMessage('');
-    if (!permission?.granted) {
-      const result = await requestPermission();
-      if (!result.granted) {
-        setMessage('Permita o acesso à câmera para ler o QR Code da lista.');
-        return;
-      }
-    }
+    if (!(await ensureCamera('Precisamos da câmera para ler o QR Code da lista.'))) return;
     scanHandledRef.current = false;
     setScannerOpen(true);
   };
@@ -100,6 +95,7 @@ function JoinListDialog({ onClose, onJoin }: { onClose: () => void; onJoin: (cod
         placeholderTextColor={theme.muted}
       />
       {!!message && <Text style={styles.message}>{message}</Text>}
+      {gate}
 
       <Modal visible={scannerOpen} animationType="slide" onRequestClose={() => setScannerOpen(false)} statusBarTranslucent>
         <View style={styles.scannerRoot}>
