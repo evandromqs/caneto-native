@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Alert, FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { appAlert } from '../../ui/AppDialog';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import type { ShoppingList } from '../../core/models/caneto';
@@ -54,7 +55,7 @@ export function ListsOverview(props: ListsOverviewProps) {
   const completedCount = props.lists.length - activeCount;
 
   const execute = async (operation: () => MaybePromise) => {
-    try { await operation(); } catch (error) { Alert.alert('Não foi possível concluir', getErrorMessage(error)); }
+    try { await operation(); } catch (error) { appAlert('Não foi possível concluir', getErrorMessage(error)); }
   };
   const confirmDelete = (list: ShoppingList) => setDeleteTarget(list);
 
@@ -66,7 +67,7 @@ export function ListsOverview(props: ListsOverviewProps) {
       onRefresh={props.onRefresh ? async () => {
         setRefreshing(true);
         try { await props.onRefresh?.(); }
-        catch (error) { Alert.alert('Não foi possível atualizar', getErrorMessage(error)); }
+        catch (error) { appAlert('Não foi possível atualizar', getErrorMessage(error)); }
         finally { setRefreshing(false); }
       } : undefined}
       contentContainerStyle={[styles.listContent, { paddingBottom: Math.max(insets.bottom, 12) + 120 }]}

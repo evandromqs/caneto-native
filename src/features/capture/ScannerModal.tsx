@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
  import { AppModal, ModalBubble, Presence } from '../../ui/AppModal';
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Animated, Easing, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { CameraView, type BarcodeScanningResult } from 'expo-camera';
 import { useCameraGate } from '../../ui/PermissionGate';
 import * as ImagePicker from 'expo-image-picker';
@@ -15,6 +15,21 @@ import { canetoData } from '../../core/data/supabaseAdapter';
 import { supabase } from '../../supabase';
 import { createThemedStyles } from '../../ui/theme';
 import { getErrorMessage } from '../../ui/error';
+import { useReducedMotion } from '../../ui/motion';
+import { triggerHaptic } from '../../core/device/haptics';
+
+// Foto menor = captura, envio e reconhecimento mais rápidos (a IA não precisa dos 12 MP do sensor).
+const TARGET_PICTURE_SIDE = 1280;
+
+/** Escolhe o menor tamanho de foto com o lado maior >= 1280 px (ou o maior disponível). */
+export function pickPictureSize(sizes: string[]): string | undefined {
+  const parsed = sizes
+    .map(size => { const [w, h] = size.split('x').map(Number); return { size, side: Math.max(w || 0, h || 0), area: (w || 0) * (h || 0) }; })
+    .filter(item => item.side > 0)
+    .sort((a, b) => a.area - b.area);
+  if (!parsed.length) return undefined;
+  return (parsed.find(item => item.side >= TARGET_PICTURE_SIDE) ?? parsed[parsed.length - 1]).size;
+}
 
 export type CapturedItem = {
   name: string;
@@ -63,6 +78,40 @@ function ScannerDialog({ userId, purpose, onClose, onConfirm }: {
   const [error, setError] = useState('');
   const [draft, setDraft] = useState<CaptureResult | null>(null);
   const lock = useRef(false);
+  const reducedMotion = useReducedMotion();
+  const [pictureSize, setPictureSize] = useState<string | undefined>();
+  const [capturedUri, setCapturedUri] = useState<string | null>(null);
+  const flash = useRef(new Animated.Value(0)).current;
+  const shotIn = useRef(new Animated.Value(0)).current;
+  const sweep = useRef(new Animated.Value(0)).current;
+
+  const onCameraReady = () => {
+    if (pictureSize) return;
+    void camera.current?.getAvailablePictureSizesAsync()
+      .then(sizes => setPictureSize(pickPictureSize(sizes)))
+      .catch(() => undefined);
+  };
+
+  // Clarão rápido no toque, como o obturador de uma câmera.
+  const playShutter = () => {
+    void triggerHaptic('medium');
+    if (reducedMotion) return;
+    flash.stopAnimation();
+    flash.setValue(0.9);
+    Animated.timing(flash, { toValue: 0, duration: 280, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
+  };
+
+  // A foto congelada encolhe para dentro da moldura e uma linha de leitura passa por ela enquanto a IA analisa.
+  useEffect(() => {
+    if (!capturedUri) return;
+    shotIn.setValue(0);
+    Animated.spring(shotIn, { toValue: 1, friction: 7, tension: 70, useNativeDriver: true }).start();
+    if (reducedMotion) return;
+    sweep.setValue(0);
+    const loop = Animated.loop(Animated.timing(sweep, { toValue: 1, duration: 1100, easing: Easing.inOut(Easing.quad), useNativeDriver: true }));
+    loop.start();
+    return () => loop.stop();
+  }, [capturedUri, reducedMotion, shotIn, sweep]);
 
   useEffect(() => {
     void canetoData.profile(userId).then(profile => setQuota(readScanQuota(profile))).catch(() => setQuota(readScanQuota()));
@@ -91,7 +140,7 @@ function ScannerDialog({ userId, purpose, onClose, onConfirm }: {
     if (!product) setError('Produto não encontrado na Open Food Facts. Confira o nome antes de adicionar.');
   };
 
-  const recognizeBase64 = async (base64: string, thumbnail?: string) => {
+  const recognizeBase64 = async (base64: string, thumbnail?: Promise<string>) => {
     const image = `data:image/jpeg;base64,${base64}`;
     const { data: { session } } = await supabase.auth.getSession();
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -103,6 +152,7 @@ function ScannerDialog({ userId, purpose, onClose, onConfirm }: {
     if (!response.ok || !body.product?.name) throw new Error(body.error || 'Não foi possível reconhecer o produto.');
     setQuota(recordLocalAiScan());
     const product = body.product;
+    const photoUrl = thumbnail ? await thumbnail.catch(() => '') : '';
     remember({
       items: [{
         name: product.name || 'Produto',
@@ -112,7 +162,7 @@ function ScannerDialog({ userId, purpose, onClose, onConfirm }: {
         categoryId: product.categoryId || 'mercearia',
         ean: product.barcode,
         brand: product.brand,
-        photoUrl: thumbnail || undefined,
+        photoUrl: photoUrl || undefined,
       }],
       receiptPhoto: mode === 'invoice' ? image : undefined,
     });
@@ -128,13 +178,17 @@ function ScannerDialog({ userId, purpose, onClose, onConfirm }: {
     setError('');
     try {
       if (purpose !== 'receipt') assertCanScan(quota);
-      const shot = await camera.current?.takePictureAsync({ base64: true, quality: 0.4 });
+      playShutter();
+      const shot = await camera.current?.takePictureAsync({ base64: true, quality: 0.5, shutterSound: false });
       if (!shot?.base64) throw new Error('Não foi possível capturar a foto.');
+      setCapturedUri(shot.uri);
       if (purpose === 'receipt') attachReceiptPhoto(shot.base64);
-      else await recognizeBase64(shot.base64, await makeProductThumbnail(shot));
+      // A miniatura é gerada enquanto a foto vai para a IA, sem esperar uma pela outra.
+      else await recognizeBase64(shot.base64, makeProductThumbnail(shot));
     } catch (cause) {
       setError(getErrorMessage(cause));
-    } finally { setBusy(false); }
+      void triggerHaptic('error');
+    } finally { setBusy(false); setCapturedUri(null); }
   };
 
   const pickFromGallery = async () => {
@@ -145,16 +199,18 @@ function ScannerDialog({ userId, purpose, onClose, onConfirm }: {
       const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], base64: true, quality: 0.45 });
       if (result.canceled || !result.assets[0]?.base64) return;
       setBusy(true);
+      setCapturedUri(result.assets[0].uri);
       if (purpose === 'receipt') attachReceiptPhoto(result.assets[0].base64);
-      else await recognizeBase64(result.assets[0].base64, await makeProductThumbnail(result.assets[0]));
+      else await recognizeBase64(result.assets[0].base64, makeProductThumbnail(result.assets[0]));
     } catch (cause) {
       setError(getErrorMessage(cause));
-    } finally { setBusy(false); }
+    } finally { setBusy(false); setCapturedUri(null); }
   };
 
   const onBarcode = async (scan: BarcodeScanningResult) => {
     if (lock.current || busy || draft) return;
     lock.current = true;
+    void triggerHaptic('success');
     setBusy(true);
     setError('');
     try {
@@ -232,13 +288,19 @@ function ScannerDialog({ userId, purpose, onClose, onConfirm }: {
         {!draft ? <View style={styles.captureArea}>
           {!cameraGranted ? <View style={styles.permissionCard}><View style={styles.permissionIcon}><Ionicons name="camera-outline" size={30} color="#8FABFF" /></View><Text style={styles.permissionTitle}>{blocked ? 'Câmera desativada' : 'Precisamos da sua câmera'}</Text><Text style={styles.permissionText}>{blocked ? 'Ative a câmera nas permissões do Caneto para ler códigos, notas e reconhecer produtos.' : 'Usamos a câmera só para ler códigos, notas fiscais e reconhecer produtos. Nada é gravado sem você confirmar.'}</Text><Pressable style={styles.permissionButton} onPress={() => void request()} accessibilityRole="button"><Text style={styles.primaryText}>{blocked ? 'Abrir ajustes' : 'Permitir câmera'}</Text></Pressable><Pressable onPress={onClose} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}><Text style={styles.permissionText}>Agora não</Text></Pressable></View> : <>
             <View style={styles.cameraFrame}>
-              <CameraView ref={camera} style={styles.camera} facing="back" enableTorch={torch} barcodeScannerSettings={{ barcodeTypes: purpose === 'receipt' ? ['qr'] : ['ean13', 'ean8', 'upc_a', 'upc_e', 'code128', 'qr'] }} onBarcodeScanned={event => { void onBarcode(event); }} />
+              <CameraView ref={camera} style={styles.camera} facing="back" enableTorch={torch} animateShutter={false} pictureSize={pictureSize} onCameraReady={onCameraReady} barcodeScannerSettings={{ barcodeTypes: purpose === 'receipt' ? ['qr'] : ['ean13', 'ean8', 'upc_a', 'upc_e'] }} onBarcodeScanned={event => { void onBarcode(event); }} />
               <View style={styles.cameraOverlay} pointerEvents="none">
                 {!!quota && <View style={styles.quotaOverlay}><Ionicons name="sparkles" size={12} color="#A7F3D0" /><Text style={styles.quotaText}>{quota.scansRemaining}/{quota.scansLimit} IA</Text></View>}
                 <View style={styles.scanTarget}><View style={styles.scanLine} /></View>
                 <Text style={styles.cameraHint}>{purpose === 'receipt' ? 'Aponte para o QR Code ou toque na câmera para fotografar a nota' : 'Aponte para o código ou toque na câmera'}</Text>
               </View>
-              {busy && <View style={styles.cameraBusy}><ActivityIndicator color="#FFFFFF" size="large" /><Text style={styles.cameraBusyText}>Analisando...</Text></View>}
+              {!!capturedUri && <Animated.View pointerEvents="none" style={[styles.shotWrap, { opacity: shotIn, transform: [{ scale: shotIn.interpolate({ inputRange: [0, 1], outputRange: [1.06, 0.9] }) }] }]}>
+                <Image source={{ uri: capturedUri }} style={styles.shotImage} resizeMode="cover" />
+                {!reducedMotion && <Animated.View style={[styles.shotSweep, { transform: [{ translateY: sweep.interpolate({ inputRange: [0, 1], outputRange: [-10, 290] }) }] }]} />}
+                <View style={styles.shotBadge}><ActivityIndicator color="#FFFFFF" size="small" /><Text style={styles.cameraBusyText}>{purpose === 'receipt' ? 'Preparando a foto...' : 'Reconhecendo o produto...'}</Text></View>
+              </Animated.View>}
+              {busy && !capturedUri && <View style={styles.cameraBusy}><ActivityIndicator color="#FFFFFF" size="large" /><Text style={styles.cameraBusyText}>Buscando o produto...</Text></View>}
+              <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.flash, { opacity: flash }]} />
             </View>
             <View style={styles.footerControls}>
               <Pressable style={({ pressed }) => [styles.sideButton, pressed && styles.capturePressed, busy && styles.disabled]} disabled={busy} onPress={() => void pickFromGallery()} accessibilityLabel="Importar foto da galeria">
@@ -336,6 +398,11 @@ const styles = createThemedStyles(theme => StyleSheet.create({
   scanLine: { height: 2, width: '88%', alignSelf: 'center', backgroundColor: '#386BF6', shadowColor: '#386BF6', shadowOpacity: 0.9, shadowRadius: 7, elevation: 4 },
   cameraBusy: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: 'rgba(2,8,23,0.72)' },
   cameraBusyText: { color: '#FFFFFF', fontFamily: theme.font.semibold, fontSize: 13 },
+  flash: { backgroundColor: '#FFFFFF' },
+  shotWrap: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, borderRadius: 18, overflow: 'hidden', borderWidth: 3, borderColor: '#FFFFFF', backgroundColor: '#0F172A' },
+  shotImage: { width: '100%', height: '100%' },
+  shotSweep: { position: 'absolute', left: 0, right: 0, top: 0, height: 3, backgroundColor: '#386BF6', shadowColor: '#386BF6', shadowOpacity: 0.9, shadowRadius: 10, elevation: 6 },
+  shotBadge: { position: 'absolute', left: 12, right: 12, bottom: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 9, borderRadius: 14, backgroundColor: 'rgba(2,8,23,0.78)' },
   instruction: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
   instructionText: { color: '#CBD5E1', fontFamily: theme.font.semibold, fontSize: 12, textAlign: 'center' },
   captureButton: { width: 68, height: 68, borderRadius: 34, alignSelf: 'center', alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: '#FFFFFF', backgroundColor: 'rgba(255,255,255,0.14)' },

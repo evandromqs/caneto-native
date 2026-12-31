@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Animated, BackHandler, Easing, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StatusBar, StyleSheet, Text as NativeText, TextInput, useColorScheme, View, type TextProps } from 'react-native';
+import { Animated, BackHandler, Easing, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StatusBar, StyleSheet, Text as NativeText, TextInput, useColorScheme, View, type TextProps } from 'react-native';
+import { appAlert } from './src/ui/AppDialog';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFonts, Poppins_400Regular, Poppins_600SemiBold, Poppins_700Bold, Poppins_800ExtraBold } from '@expo-google-fonts/poppins';
 import type { Session } from '@supabase/supabase-js';
@@ -67,7 +68,7 @@ void SplashScreen.preventAutoHideAsync().catch(() => {});
 const green = theme.blue;
 type TabId = 'lists' | 'stores' | 'social' | 'settings';
 const tabOrder: TabId[] = ['lists', 'stores', 'social', 'settings'];
-const errorMessage = (error: unknown) => Alert.alert('Não foi possível continuar', getErrorMessage(error));
+const errorMessage = (error: unknown) => appAlert('Não foi possível continuar', getErrorMessage(error));
 const Text = ({ style, ...props }: TextProps) => <NativeText {...props} style={[{ fontFamily: theme.font.regular }, style]} />;
 
 /** Resolve com null se a promessa demorar mais que `ms`; a promessa original continua rodando. */
@@ -376,7 +377,7 @@ export default function App() {
     if (!session) return;
     try {
       await sendFriendRequest(session.user.id, user.id);
-      Alert.alert('Solicitação enviada!', `Convite de amizade enviado para @${user.username}.`);
+      appAlert('Solicitação enviada!', `Convite de amizade enviado para @${user.username}.`);
       await reloadSocial(session.user.id);
       setSocialResults(prev => prev.map(u => u.id === user.id ? { ...u, relationship: 'pending_sent' } : u));
     } catch (error) {
@@ -388,7 +389,7 @@ export default function App() {
     if (!session) return;
     try {
       await acceptFriendRequest(session.user.id, friend.id);
-      Alert.alert('Amizade aceita!', `Agora você e ${friend.name} estão conectados no Caneto.`);
+      appAlert('Amizade aceita!', `Agora você e ${friend.name} estão conectados no Caneto.`);
       await reloadSocial(session.user.id);
     } catch (error) {
       errorMessage(error);
@@ -458,12 +459,12 @@ export default function App() {
   }
 
   async function authenticate() {
-    if (!email.trim() || !password) return Alert.alert('Preencha e-mail e senha');
+    if (!email.trim() || !password) return appAlert('Preencha e-mail e senha');
     setBusy(true);
     try {
       const result = register ? await supabase.auth.signUp({ email: email.trim(), password }) : await supabase.auth.signInWithPassword({ email: email.trim(), password });
       if (result.error) throw result.error;
-      if (register && !result.data.session) Alert.alert('Confira seu e-mail', 'Confirme a conta para entrar.');
+      if (register && !result.data.session) appAlert('Confira seu e-mail', 'Confirme a conta para entrar.');
     } catch (error) { errorMessage(error); } finally { setBusy(false); }
   }
   async function addProduct(name: string) {
@@ -600,7 +601,7 @@ export default function App() {
       <Pressable style={styles.button} disabled={busy} onPress={authenticate}>
         <Text style={styles.buttonText}>{busy ? 'Aguarde...' : register ? 'Criar minha conta' : 'Entrar nas minhas listas  →'}</Text>
       </Pressable>
-      {!register && <AccountAuthActions onError={message => Alert.alert('Não foi possível entrar', message)} />}
+      {!register && <AccountAuthActions onError={message => appAlert('Não foi possível entrar', message)} />}
     </View>
   </ScrollView></KeyboardAvoidingView></SafeAreaView>;
 
@@ -704,7 +705,7 @@ export default function App() {
       {tab === 'stores' && <StoreExplorer
         onScanReceipt={() => {
           const target = lists.find(l => !l.is_completed && (l.permission ?? 'owner') !== 'viewer');
-          if (!target) { Alert.alert('Crie uma lista primeiro', 'A nota fiscal é anexada a uma lista de compras. Crie uma lista e tente de novo.'); return; }
+          if (!target) { appAlert('Crie uma lista primeiro', 'A nota fiscal é anexada a uma lista de compras. Crie uma lista e tente de novo.'); return; }
           setSelectedId(target.id);
           setTab('lists');
           setReceiptAttachOpen(true);
@@ -792,12 +793,12 @@ export default function App() {
           try {
             const result = await checkAndApplyOnlineUpdate();
             if (result === 'current') {
-              Alert.alert('Atualização online', `Você já está usando a atualização mais recente (${CURRENT_OTA_UPDATE.number === 'Base' ? 'Base' : `#${CURRENT_OTA_UPDATE.number}`}).`);
+              appAlert('Atualização online', `Você já está usando a atualização mais recente (${CURRENT_OTA_UPDATE.number === 'Base' ? 'Base' : `#${CURRENT_OTA_UPDATE.number}`}).`);
             } else if (result === 'unavailable') {
-              Alert.alert('Atualização online', 'A atualização EAS não está disponível neste ambiente.');
+              appAlert('Atualização online', 'A atualização EAS não está disponível neste ambiente.');
             }
           } catch (cause) {
-            Alert.alert('Atualização online', `Não foi possível buscar a atualização. ${getErrorMessage(cause)}`);
+            appAlert('Atualização online', `Não foi possível buscar a atualização. ${getErrorMessage(cause)}`);
           } finally {
             setCheckingOnlineUpdate(false);
           }
@@ -845,7 +846,7 @@ export default function App() {
             }
             bindSyncUser('');
             await supabase.auth.signOut();
-            Alert.alert('Conta excluída', 'Seus dados foram removidos e sua sessão foi encerrada.');
+            appAlert('Conta excluída', 'Seus dados foram removidos e sua sessão foi encerrada.');
           } catch (error) {
             errorMessage(error);
           }

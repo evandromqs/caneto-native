@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { Presence } from '../../ui/AppModal';
 import {
   ActivityIndicator,
-  Alert,
   Image,
   Pressable,
   ScrollView,
@@ -10,6 +9,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { appAlert } from '../../ui/AppDialog';
 import { Ionicons } from '@expo/vector-icons';
 import type { DeletedShoppingItem } from '../../core/models/caneto';
 import { ModalSheet } from '../../ui/ModalSheet';
@@ -56,7 +56,7 @@ function TrashDialog({
       setBusyItem(item.id);
       await onRestoreItem(item);
     } catch (error) {
-      Alert.alert('Erro ao restaurar', getErrorMessage(error));
+      appAlert('Não foi possível restaurar o item', getErrorMessage(error));
     } finally {
       setBusyItem(null);
     }
@@ -67,14 +67,14 @@ function TrashDialog({
       setRestoringAll(true);
       await onRestoreAll();
     } catch (error) {
-      Alert.alert('Erro ao restaurar todos', getErrorMessage(error));
+      appAlert('Não foi possível restaurar os itens', getErrorMessage(error));
     } finally {
       setRestoringAll(false);
     }
   };
 
   const handleEmptyTrash = () => {
-    Alert.alert(
+    appAlert(
       'Esvaziar lixeira?',
       'Deseja realmente esvaziar a lixeira desta lista permanentemente? Esta ação não pode ser desfeita.',
       [
@@ -84,7 +84,7 @@ function TrashDialog({
           style: 'destructive',
           onPress: () => {
             void Promise.resolve(onEmptyTrash()).catch(error => {
-              Alert.alert('Erro', getErrorMessage(error));
+              appAlert('Não foi possível esvaziar a lixeira', getErrorMessage(error));
             });
           },
         },

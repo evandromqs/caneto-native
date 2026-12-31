@@ -1,13 +1,13 @@
 import React, { useEffect, useState } from 'react';
  import { AppModal, ModalBubble } from '../../ui/AppModal';
 import {
-  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { appAlert } from '../../ui/AppDialog';
 import { Ionicons } from '@expo/vector-icons';
 import { getErrorMessage } from '../../ui/error';
 import type { ShoppingList } from '../../core/models/caneto';
@@ -83,7 +83,7 @@ export function FriendDetailsModal({
   );
 
   const handleRemove = () => {
-    Alert.alert(
+    appAlert(
       'Remover amizade',
       `Deseja realmente desfazer a amizade com ${friend.name}?`,
       [
@@ -97,7 +97,7 @@ export function FriendDetailsModal({
               await onRemoveFriend(friend);
               onClose();
             } catch (error) {
-              Alert.alert('Não foi possível remover', getErrorMessage(error));
+              appAlert('Não foi possível remover', getErrorMessage(error));
             }
           },
         },
@@ -111,9 +111,9 @@ export function FriendDetailsModal({
     try {
       await onShareListWithFriend(listId, friend);
       setSharedListIds(prev => (prev.includes(listId) ? prev : [...prev, listId]));
-      Alert.alert('Convite enviado', `${friend.name} vai receber o convite para a lista.`);
+      appAlert('Convite enviado', `${friend.name} vai receber o convite para a lista.`);
     } catch (error) {
-      Alert.alert('Não foi possível compartilhar', getErrorMessage(error));
+      appAlert('Não foi possível compartilhar', getErrorMessage(error));
     } finally {
       setBusyListId(null);
     }

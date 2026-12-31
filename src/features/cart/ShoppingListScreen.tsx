@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AppModal } from '../../ui/AppModal';
-import { Alert, Animated, FlatList, Image, Keyboard, KeyboardAvoidingView, PermissionsAndroid, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Animated, FlatList, Image, Keyboard, KeyboardAvoidingView, PermissionsAndroid, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { appAlert } from '../../ui/AppDialog';
+import { openAppSettings } from '../../ui/PermissionGate';
 import { WebView } from 'react-native-webview';
 import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -296,7 +298,7 @@ export function ShoppingListScreen({
       keyExtractor={row => row.kind === 'cart' ? 'cart-heading' : row.kind === 'category' ? `category-${row.id}` : row.item.id}
       contentContainerStyle={[styles.content, readOnly && { paddingBottom: Math.max(insets.bottom, 12) + 24 }]}
       refreshing={refreshing}
-      onRefresh={async () => { setRefreshing(true); try { await onRefresh(); } catch (error) { Alert.alert('Não foi possível atualizar', getErrorMessage(error)); } finally { setRefreshing(false); } }}
+      onRefresh={async () => { setRefreshing(true); try { await onRefresh(); } catch (error) { appAlert('Não foi possível atualizar', getErrorMessage(error)); } finally { setRefreshing(false); } }}
       keyboardShouldPersistTaps="handled"
       ListHeaderComponent={<>
         {list.items.length > 0 && !list.isCompleted && <View style={styles.search}><Ionicons name="search-outline" size={18} color={theme.muted} /><TextInput value={search} onChangeText={setSearch} placeholder="Filtrar itens na lista..." placeholderTextColor={theme.muted} style={styles.searchInput} accessibilityLabel="Filtrar itens na lista" />{!!search && <Pressable onPress={() => setSearch('')} accessibilityRole="button" accessibilityLabel="Limpar filtro" hitSlop={12}><Ionicons name="close" size={18} color={theme.muted} /></Pressable>}</View>}
@@ -512,14 +514,13 @@ export function ShoppingListScreen({
                       return;
                     }
                     if (Platform.OS === 'android') {
-                      const granted = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO, {
-                        title: 'Permissão de microfone',
-                        message: 'O Caneto precisa acessar o microfone para transcrever itens por voz.',
-                        buttonPositive: 'Permitir',
-                        buttonNegative: 'Cancelar',
-                      });
+                      // Sem texto de justificativa: ele abria um pop-up do sistema antes do pedido.
+                      const granted = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO);
                       if (granted !== PermissionsAndroid.RESULTS.GRANTED) {
-                        Alert.alert('Microfone bloqueado', 'Permita o acesso ao microfone nas configurações para usar a entrada por voz.');
+                        appAlert('Microfone desativado', 'Ative o microfone nas permissões do Caneto para adicionar itens por voz.', [
+                          { text: 'Abrir ajustes', onPress: openAppSettings },
+                          { text: 'Agora não', style: 'cancel' },
+                        ]);
                         return;
                       }
                     }
@@ -553,12 +554,12 @@ export function ShoppingListScreen({
                 setRecordingAudio(false);
               } else if (payload.type === 'unsupported') {
                 setRecordingAudio(false);
-                Alert.alert('Voz indisponível', 'O reconhecimento de voz não está disponível neste dispositivo.');
+                appAlert('Voz indisponível', 'O reconhecimento de voz não está disponível neste dispositivo.');
               } else if (payload.type === 'error') {
                 setRecordingAudio(false);
                 const reason = (payload as { error?: string }).error ?? '';
                 if (reason !== 'no-speech' && reason !== 'aborted') {
-                  Alert.alert('Não foi possível ouvir', 'O reconhecimento de voz falhou neste aparelho. Digite o item no campo de texto.');
+                  appAlert('Não foi possível ouvir', 'O reconhecimento de voz falhou neste aparelho. Digite o item no campo de texto.');
                 }
               }
             } catch {

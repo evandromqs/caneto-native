@@ -1,13 +1,13 @@
 import React, { useMemo, useState } from 'react';
  import { AppModal, ModalBubble } from '../../ui/AppModal';
 import {
-  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { appAlert } from '../../ui/AppDialog';
 import { Ionicons } from '@expo/vector-icons';
 import type { Purchase } from '../../core/models/caneto';
 import { categoryFor } from '../../core/categories';
@@ -291,7 +291,7 @@ export function StatsDetailsModal({
                                   setRecreating(true);
                                   onRecreate(p)
                                     .then(onClose)
-                                    .catch(error => Alert.alert('Não foi possível recriar a lista', getErrorMessage(error)))
+                                    .catch(error => appAlert('Não foi possível recriar a lista', getErrorMessage(error)))
                                     .finally(() => setRecreating(false));
                                 }}
                               >

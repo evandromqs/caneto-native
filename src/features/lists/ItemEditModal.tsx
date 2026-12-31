@@ -2,7 +2,6 @@ import { useRef, useState } from 'react';
  import { AppModal, ModalBubble } from '../../ui/AppModal';
 import {
   ActivityIndicator,
-  Alert,
   Image,
   KeyboardAvoidingView,
   Platform,
@@ -13,9 +12,10 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { appAlert } from '../../ui/AppDialog';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CameraView } from 'expo-camera';
-import { useCameraGate } from '../../ui/PermissionGate';
+import { openAppSettings, useCameraGate } from '../../ui/PermissionGate';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import type { Item } from '../../data';
@@ -106,7 +106,10 @@ function ItemEditDialog({
       if (source === 'camera') {
         const permission = await ImagePicker.requestCameraPermissionsAsync();
         if (!permission.granted) {
-          Alert.alert('Câmera bloqueada', 'Permita o acesso à câmera nas configurações do Android para tirar a foto.');
+          appAlert('Câmera desativada', 'Ative a câmera nas permissões do Caneto para tirar a foto.', [
+            { text: 'Abrir ajustes', onPress: openAppSettings },
+            { text: 'Agora não', style: 'cancel' },
+          ]);
           return null;
         }
       }
@@ -115,7 +118,7 @@ function ItemEditDialog({
         : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality, base64: true });
       return res.canceled ? null : res.assets[0] ?? null;
     } catch (error) {
-      Alert.alert('Não foi possível abrir a foto', getErrorMessage(error));
+      appAlert('Não foi possível abrir a foto', getErrorMessage(error));
       return null;
     }
   };
@@ -129,7 +132,7 @@ function ItemEditDialog({
 
   const handlePickPhoto = () => {
     if (isCompleted) return;
-    Alert.alert('Foto do produto', 'Selecione uma opção:', [
+    appAlert('Foto do produto', 'Selecione uma opção:', [
       { text: 'Cancelar', style: 'cancel' },
       {
         text: 'Tirar foto',
@@ -189,7 +192,7 @@ function ItemEditDialog({
 
   const handleCaptureLabelPhoto = () => {
     if (isCompleted) return;
-    Alert.alert('Etiqueta de preço', 'Fotografar etiqueta:', [
+    appAlert('Etiqueta de preço', 'Fotografar etiqueta:', [
       { text: 'Cancelar', style: 'cancel' },
       {
         text: 'Tirar foto da etiqueta',
@@ -311,7 +314,7 @@ function ItemEditDialog({
   };
 
   const remove = () => {
-    Alert.alert('Excluir produto?', item.name, [
+    appAlert('Excluir produto?', item.name, [
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Excluir', style: 'destructive', onPress: () => void onDelete().then(onClose) },
     ]);

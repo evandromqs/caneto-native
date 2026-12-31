@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Presence } from '../../ui/AppModal';
-import { Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { appAlert } from '../../ui/AppDialog';
 import { Ionicons } from '@expo/vector-icons';
 import type { ShoppingList } from '../../core/models/caneto';
 import { ModalSheet } from '../../ui/ModalSheet';
@@ -35,7 +36,7 @@ function ListManagerDialog({ lists, activeListId, onClose, onSelectList, onCreat
   const [busy, setBusy] = useState(false);
   const run = async (operation: () => MaybePromise) => {
     if (busy) return;
-    try { setBusy(true); await operation(); } catch (error) { Alert.alert('Não foi possível concluir', getErrorMessage(error)); } finally { setBusy(false); }
+    try { setBusy(true); await operation(); } catch (error) { appAlert('Não foi possível concluir', getErrorMessage(error)); } finally { setBusy(false); }
   };
   const create = () => {
     const name = newName.trim();

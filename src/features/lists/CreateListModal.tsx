@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
  import { AppModal, ModalBubble, Presence } from '../../ui/AppModal';
-import { Alert, Keyboard, KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { appAlert } from '../../ui/AppDialog';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { AppButton } from '../../ui/primitives';
@@ -47,7 +48,7 @@ function CreateListDialog({ listCount, onClose, onCreate, onJoinList, onScanList
   const run = async (operation: () => MaybePromise) => {
     if (busy) return;
     try { setBusy(true); await operation(); onClose(); }
-    catch (error) { Alert.alert('Não foi possível concluir', getErrorMessage(error)); }
+    catch (error) { appAlert('Não foi possível concluir', getErrorMessage(error)); }
     finally { setBusy(false); }
   };
   return <AppModal visible onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
