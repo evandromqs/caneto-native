@@ -6,6 +6,8 @@ import { useCameraGate } from '../../ui/PermissionGate';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import { CANETO_API } from '../../core/api';
+import { makeProductThumbnail } from '../../core/media/thumbnail';
+import { cleanBarcode, isProductBarcode, lookupProductByBarcode } from '../products/barcode';
 import { parseNfceQrCode } from '../../core/scanner/nfce';
 import { fetchNfceHtmlOnDevice } from '../../core/scanner/sefazClient';
 import { assertCanScan, consumeAiScan, readScanQuota, recordLocalAiScan, type ScanQuota } from '../../core/scanner/quota';
@@ -72,9 +74,8 @@ function ScannerDialog({ userId, purpose, onClose, onConfirm }: {
   };
 
   const lookupEan = async (code: string) => {
-    const response = await fetch(`${CANETO_API}/api/products/scan?ean=${encodeURIComponent(code)}`);
-    const body = await response.json() as { found?: boolean; product?: { name?: string; brand?: string; ean?: string; categoryId?: string; image?: string } };
-    const product = body.product;
+    if (!isProductBarcode(code)) throw new Error('Código de barras não reconhecido. Tente aproximar a câmera.');
+    const product = await lookupProductByBarcode(code);
     remember({
       items: [{
         name: product?.name || `Produto ${code}`,
@@ -87,9 +88,10 @@ function ScannerDialog({ userId, purpose, onClose, onConfirm }: {
         photoUrl: product?.image,
       }],
     });
+    if (!product) setError('Produto não encontrado na Open Food Facts. Confira o nome antes de adicionar.');
   };
 
-  const recognizeBase64 = async (base64: string) => {
+  const recognizeBase64 = async (base64: string, thumbnail?: string) => {
     const image = `data:image/jpeg;base64,${base64}`;
     const { data: { session } } = await supabase.auth.getSession();
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -110,6 +112,7 @@ function ScannerDialog({ userId, purpose, onClose, onConfirm }: {
         categoryId: product.categoryId || 'mercearia',
         ean: product.barcode,
         brand: product.brand,
+        photoUrl: thumbnail || undefined,
       }],
       receiptPhoto: mode === 'invoice' ? image : undefined,
     });
@@ -128,7 +131,7 @@ function ScannerDialog({ userId, purpose, onClose, onConfirm }: {
       const shot = await camera.current?.takePictureAsync({ base64: true, quality: 0.4 });
       if (!shot?.base64) throw new Error('Não foi possível capturar a foto.');
       if (purpose === 'receipt') attachReceiptPhoto(shot.base64);
-      else await recognizeBase64(shot.base64);
+      else await recognizeBase64(shot.base64, await makeProductThumbnail(shot));
     } catch (cause) {
       setError(getErrorMessage(cause));
     } finally { setBusy(false); }
@@ -143,7 +146,7 @@ function ScannerDialog({ userId, purpose, onClose, onConfirm }: {
       if (result.canceled || !result.assets[0]?.base64) return;
       setBusy(true);
       if (purpose === 'receipt') attachReceiptPhoto(result.assets[0].base64);
-      else await recognizeBase64(result.assets[0].base64);
+      else await recognizeBase64(result.assets[0].base64, await makeProductThumbnail(result.assets[0]));
     } catch (cause) {
       setError(getErrorMessage(cause));
     } finally { setBusy(false); }
@@ -194,7 +197,7 @@ function ScannerDialog({ userId, purpose, onClose, onConfirm }: {
         });
         if (detailError) setError(detailError);
       } else {
-        await lookupEan(scan.data.replace(/\D/g, ''));
+        await lookupEan(cleanBarcode(scan.data));
       }
     } catch (cause) {
       setError(getErrorMessage(cause));

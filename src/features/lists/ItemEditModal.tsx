@@ -22,6 +22,8 @@ import type { Item } from '../../data';
 import { supabase } from '../../supabase';
 import { CATEGORIES } from '../../core/categories';
 import { CANETO_API } from '../../core/api';
+import { makeProductThumbnail } from '../../core/media/thumbnail';
+import { cleanBarcode, isProductBarcode, lookupProductByBarcode } from '../products/barcode';
 import { recordLocalAiScan } from '../../core/scanner/quota';
 import { applyPriceKey, finalizePriceEntry, formatPriceEntry, priceToDigits, validEan } from '../../core/priceEntry';
 import { CanetoIcon } from '../../ui/CanetoIcon';
@@ -118,6 +120,13 @@ function ItemEditDialog({
     }
   };
 
+  // Grava a miniatura (data URI), não o arquivo temporário da câmera, que some e não abre em outro aparelho.
+  const applyProductPhoto = async (asset: ImagePicker.ImagePickerAsset) => {
+    const thumbnail = await makeProductThumbnail(asset);
+    if (thumbnail) setPreviewPhoto(thumbnail);
+    else setMessage('Não foi possível salvar a miniatura da foto. Tente de novo.');
+  };
+
   const handlePickPhoto = () => {
     if (isCompleted) return;
     Alert.alert('Foto do produto', 'Selecione uma opção:', [
@@ -126,14 +135,14 @@ function ItemEditDialog({
         text: 'Tirar foto',
         onPress: async () => {
           const asset = await launchPicker('camera', 0.6);
-          if (asset?.uri) setPreviewPhoto(asset.uri);
+          if (asset?.uri) await applyProductPhoto(asset);
         },
       },
       {
         text: 'Escolher da galeria',
         onPress: async () => {
           const asset = await launchPicker('library', 0.6);
-          if (asset?.uri) setPreviewPhoto(asset.uri);
+          if (asset?.uri) await applyProductPhoto(asset);
         },
       },
     ]);
@@ -247,26 +256,20 @@ function ItemEditDialog({
   };
 
   const fetchProductDetails = async (code: string) => {
-    const trimmed = code.trim();
-    if (!validEan(trimmed)) return;
+    const trimmed = cleanBarcode(code);
+    if (!isProductBarcode(trimmed)) return;
     setLoadingDetails(true);
     setMessage('');
     try {
-      const res = await fetch(`${CANETO_API}/api/products/scan?ean=${encodeURIComponent(trimmed)}`);
-      if (res.ok) {
-        const data = await res.json() as { product?: { name?: string; brand?: string; categoryId?: string; photoUrl?: string; image?: string } };
-        const product = data?.product;
-        if (product) {
-          if (!name.trim() && product.name) setName(product.name);
-          if (!brand.trim() && product.brand) setBrand(product.brand);
-          if (product.categoryId && CATEGORIES[product.categoryId]) setCategory(product.categoryId);
-          if (!previewPhoto && (product.photoUrl || product.image)) setPreviewPhoto(product.photoUrl || product.image || null);
-          showToast('Produto identificado!');
-        } else {
-          setMessage('Nenhum detalhe extra encontrado para este EAN.');
-        }
+      const product = await lookupProductByBarcode(trimmed);
+      if (product) {
+        if (!name.trim() && product.name) setName(product.name);
+        if (!brand.trim() && product.brand) setBrand(product.brand);
+        if (product.categoryId && CATEGORIES[product.categoryId]) setCategory(product.categoryId);
+        if (!previewPhoto && product.image) setPreviewPhoto(product.image);
+        showToast('Produto identificado!');
       } else {
-        setMessage('Código não encontrado na base de produtos.');
+        setMessage('Código não encontrado na Open Food Facts.');
       }
     } catch {
       setMessage('Não foi possível consultar os detalhes agora.');
@@ -695,7 +698,9 @@ function ItemEditDialog({
                     barcodeTypes: ['ean13', 'ean8', 'upc_a', 'upc_e'],
                   }}
                   onBarcodeScanned={result => {
-                    const scanned = result.data?.trim();
+                    const digits = cleanBarcode(result.data || '');
+                    // UPC-A chega com 12 dígitos; com o zero à esquerda vira o EAN-13 do mesmo produto.
+                    const scanned = digits.length === 12 ? `0${digits}` : digits;
                     if (scanned && !barcodeHandledRef.current) {
                       barcodeHandledRef.current = true;
                       setEan(scanned);
