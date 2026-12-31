@@ -29,6 +29,7 @@ Cada versão abaixo tem escopo fechado, critério de aceite e arquivos esperados
 | 1.3.0 | MINOR | Social: presença, ranking com amigos e push real | P1 | Planejado |
 | 1.3.1 | PATCH | Revisão geral: correções de compra, social, UI e modo escuro | Revisão de código | Publicado |
 | 1.3.2 | MINOR | Lista ao vivo, barra de progresso, boas-vindas, skeletons e Social corrigida | Pedidos do Evandro | Publicado |
+| 1.3.5 | PATCH | Ícone, leitura do EAN (Open Food Facts), miniatura da foto, avisos no design do app e captura mais rápida | Pedidos do Evandro | Publicação pendente |
 | 1.3.3 | MINOR | Itens: observações, etiqueta com IA, nutrição/OFF, preço promocional, voz e multi-add inline | P1 | Planejado |
 | 1.4.0 | MINOR | Locais: favoritos, métricas/ofertas e catálogo vivo | P1 | Planejado |
 | 1.4.1 | PATCH | QA final, matriz de paridade atualizada, docs e alinhamento de versões | P2 | Planejado |
@@ -58,6 +59,17 @@ Cada versão abaixo tem escopo fechado, critério de aceite e arquivos esperados
 - Itens não marcados permanecem intactos.
 
 ---
+
+## v1.3.5 — Ícone, EAN, miniatura e avisos do app (2026-12-31)
+
+**Status:** Publicação pendente (versionCode 27)
+
+- Ícone adaptável com a caneta do Caneto na área segura, fundo branco, ícone temático em traço e ícone de notificação próprio (antes eram as camadas de exemplo do Expo).
+- Código de barras: consulta direta à Open Food Facts de produção (User-Agent, variações UPC-A/EAN-13), com a rota do Caneto como reserva. A rota do servidor apontava para o ambiente de teste da OFF.
+- Foto do produto gravada como miniatura JPEG de 512 px (data URI), inclusive na captura com IA; nova dependência `expo-image-manipulator`.
+- `Alert.alert` substituído por `appAlert` (avisos no design do app) e mensagens técnicas traduzidas.
+- Captura: foto em ~1280 px, leitor só com formatos de produto, miniatura em paralelo e animação de obturador com linha de leitura.
+- Não testado em aparelho físico antes da publicação.
 
 ## v1.3.2 — Lista ao vivo, boas-vindas e telas mais limpas (2026-12-15)
 
