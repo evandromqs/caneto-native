@@ -22,7 +22,7 @@ import type { Item } from '../../data';
 import { supabase } from '../../supabase';
 import { CATEGORIES } from '../../core/categories';
 import { CANETO_API } from '../../core/api';
-import { makeProductThumbnail } from '../../core/media/thumbnail';
+import { LABEL_MAX_SIDE, makeProductThumbnail } from '../../core/media/thumbnail';
 import { cleanBarcode, isProductBarcode, lookupProductByBarcode } from '../products/barcode';
 import { recordLocalAiScan } from '../../core/scanner/quota';
 import { applyPriceKey, finalizePriceEntry, formatPriceEntry, priceToDigits, validEan } from '../../core/priceEntry';
@@ -190,6 +190,13 @@ function ItemEditDialog({
     }
   };
 
+  // A foto original da etiqueta tinha vários MB e ia inteira para o banco e para a sincronização ao vivo.
+  const applyLabelPhoto = async (asset: ImagePicker.ImagePickerAsset) => {
+    const resized = await makeProductThumbnail(asset, LABEL_MAX_SIDE);
+    if (resized) setLabelPhoto(resized);
+    else setMessage('Não foi possível salvar a foto da etiqueta. Tente de novo.');
+  };
+
   const handleCaptureLabelPhoto = () => {
     if (isCompleted) return;
     appAlert('Etiqueta de preço', 'Fotografar etiqueta:', [
@@ -199,7 +206,7 @@ function ItemEditDialog({
         onPress: async () => {
           const asset = await launchPicker('camera', 0.65);
           if (asset?.uri) {
-            setLabelPhoto(asset.base64 ? `data:image/jpeg;base64,${asset.base64}` : asset.uri);
+            void applyLabelPhoto(asset);
             void analyzeCapturedLabel(asset.base64);
           }
         },
@@ -209,7 +216,7 @@ function ItemEditDialog({
         onPress: async () => {
           const asset = await launchPicker('library', 0.65);
           if (asset?.uri) {
-            setLabelPhoto(asset.base64 ? `data:image/jpeg;base64,${asset.base64}` : asset.uri);
+            void applyLabelPhoto(asset);
             void analyzeCapturedLabel(asset.base64);
           }
         },
@@ -316,7 +323,7 @@ function ItemEditDialog({
   const remove = () => {
     appAlert('Excluir produto?', item.name, [
       { text: 'Cancelar', style: 'cancel' },
-      { text: 'Excluir', style: 'destructive', onPress: () => void onDelete().then(onClose) },
+      { text: 'Excluir', style: 'destructive', onPress: () => onDelete().then(onClose).catch(error => appAlert('Não foi possível excluir o produto', getErrorMessage(error))) },
     ]);
   };
 

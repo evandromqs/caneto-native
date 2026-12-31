@@ -6,7 +6,7 @@ import { useCameraGate } from '../../ui/PermissionGate';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import { CANETO_API } from '../../core/api';
-import { makeProductThumbnail } from '../../core/media/thumbnail';
+import { makeProductThumbnail, RECEIPT_MAX_SIDE } from '../../core/media/thumbnail';
 import { cleanBarcode, isProductBarcode, lookupProductByBarcode } from '../products/barcode';
 import { parseNfceQrCode } from '../../core/scanner/nfce';
 import { fetchNfceHtmlOnDevice } from '../../core/scanner/sefazClient';
@@ -169,7 +169,7 @@ function ScannerDialog({ userId, purpose, onClose, onConfirm }: {
   };
 
   const attachReceiptPhoto = (base64: string) => {
-    remember({ items: [], receiptPhoto: `data:image/jpeg;base64,${base64}` });
+    remember({ items: [], receiptPhoto: base64.startsWith('data:') ? base64 : `data:image/jpeg;base64,${base64}` });
   };
 
   const recognizePhoto = async () => {
@@ -200,7 +200,8 @@ function ScannerDialog({ userId, purpose, onClose, onConfirm }: {
       if (result.canceled || !result.assets[0]?.base64) return;
       setBusy(true);
       setCapturedUri(result.assets[0].uri);
-      if (purpose === 'receipt') attachReceiptPhoto(result.assets[0].base64);
+      // Foto da galeria vem no tamanho original (vários MB): a nota é guardada reduzida, ainda legível.
+      if (purpose === 'receipt') attachReceiptPhoto((await makeProductThumbnail(result.assets[0], RECEIPT_MAX_SIDE)) || result.assets[0].base64);
       else await recognizeBase64(result.assets[0].base64, makeProductThumbnail(result.assets[0]));
     } catch (cause) {
       setError(getErrorMessage(cause));

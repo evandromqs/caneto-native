@@ -1,3 +1,4 @@
+import { lookupProductByBarcode } from '../products/barcode';
 import { searchProductSuggestions } from '../products/search';
 import { normalizeStoreText } from './model';
 
@@ -31,12 +32,8 @@ export async function resolveProductPhoto(product: PhotoSource): Promise<string>
   const ean = product.ean?.trim();
   if (ean && /^\d{8,14}$/.test(ean)) {
     try {
-      const response = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(ean)}.json?fields=image_front_small_url,image_small_url,image_url`);
-      if (response.ok) {
-        const data = (await response.json()) as { product?: { image_front_small_url?: string; image_small_url?: string; image_url?: string } };
-        const image = data.product?.image_front_small_url || data.product?.image_small_url || data.product?.image_url;
-        if (image && image.startsWith('http')) return image;
-      }
+      const found = await lookupProductByBarcode(ean);
+      if (found?.image) return found.image;
     } catch { /* tenta pelo nome */ }
   }
   try {

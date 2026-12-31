@@ -148,7 +148,11 @@ function StoreDetailsDialog({ store, localItems = [], favorite = false, initialP
   };
   const startImport = () => {
     if (onImportItems) setImportOpen(true);
-    else if (onAddProduct) void Promise.all(draft.map(entry => onAddProduct(entry))).then(() => { setDraft([]); onClose(); });
+    else if (onAddProduct) {
+      void Promise.all(draft.map(entry => onAddProduct(entry)))
+        .then(() => { setDraft([]); onClose(); })
+        .catch(error => setMessage(getErrorMessage(error)));
+    }
   };
   const addFromPreview = (row: CatalogRow) => {
     const input = toInput(row);

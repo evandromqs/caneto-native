@@ -196,11 +196,17 @@ export default function App() {
   }, []);
   const addSuggestedProduct = useCallback(async (product: ProductSuggestion) => {
     if (!session || !selectedId) return;
-    await addScannedItem(session.user.id, selectedId, {
-      name: product.name, categoryId: product.categoryId, quantity: 1,
-      unit: 'un', price: null, ean: product.ean, brand: product.brand, photoUrl: product.image,
-    });
-    await refresh(session.user.id);
+    try {
+      await addScannedItem(session.user.id, selectedId, {
+        name: product.name, categoryId: product.categoryId, quantity: 1,
+        unit: 'un', price: null, ean: product.ean, brand: product.brand, photoUrl: product.image,
+      });
+      await refresh(session.user.id);
+    } catch (error) {
+      // Antes falhava em silêncio: o item não entrava e nada avisava.
+      errorMessage(error);
+      throw error;
+    }
   }, [session, selectedId, refresh]);
 
   useEffect(() => subscribeListCache(userId => {
