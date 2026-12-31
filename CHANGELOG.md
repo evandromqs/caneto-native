@@ -29,7 +29,8 @@ Cada versão abaixo tem escopo fechado, critério de aceite e arquivos esperados
 | 1.3.0 | MINOR | Social: presença, ranking com amigos e push real | P1 | Planejado |
 | 1.3.1 | PATCH | Revisão geral: correções de compra, social, UI e modo escuro | Revisão de código | Publicado |
 | 1.3.2 | MINOR | Lista ao vivo, barra de progresso, boas-vindas, skeletons e Social corrigida | Pedidos do Evandro | Publicado |
-| 1.3.5 | PATCH | Ícone, leitura do EAN (Open Food Facts), miniatura da foto, avisos no design do app e captura mais rápida | Pedidos do Evandro | Publicação pendente |
+| 1.3.5 | PATCH | Ícone, leitura do EAN (Open Food Facts), miniatura da foto, avisos no design do app e captura mais rápida | Pedidos do Evandro | Publicado |
+| 1.3.6 | PATCH | Vincular loja por distância com atacadistas, falhas silenciosas e fotos de etiqueta/nota reduzidas | Pedidos do Evandro | Publicação pendente |
 | 1.3.3 | MINOR | Itens: observações, etiqueta com IA, nutrição/OFF, preço promocional, voz e multi-add inline | P1 | Planejado |
 | 1.4.0 | MINOR | Locais: favoritos, métricas/ofertas e catálogo vivo | P1 | Planejado |
 | 1.4.1 | PATCH | QA final, matriz de paridade atualizada, docs e alinhamento de versões | P2 | Planejado |
@@ -60,9 +61,18 @@ Cada versão abaixo tem escopo fechado, critério de aceite e arquivos esperados
 
 ---
 
+## v1.3.6 — Lojas por perto e falhas silenciosas (2026-12-31)
+
+**Status:** Publicação pendente (versionCode 28)
+
+- Vincular loja: ordem só por distância (`compareByDistance`) e busca de supermercados + atacadistas juntos (`searchNearbyStores`). A rota `/api/places` do web também foi corrigida num branch do repo caneto (Nearby Search por distância), ainda fora do main.
+- Adicionar produto sugerido, adicionar produtos de uma loja e excluir produto mostram o erro em vez de falhar em silêncio.
+- Foto da etiqueta guardada com até 1024 px e da nota da galeria com até 1600 px (antes no tamanho original).
+- Não testado em aparelho físico antes da publicação.
+
 ## v1.3.5 — Ícone, EAN, miniatura e avisos do app (2026-12-31)
 
-**Status:** Publicação pendente (versionCode 27)
+**Status:** Publicado (versionCode 27)
 
 - Ícone adaptável com a caneta do Caneto na área segura, fundo branco, ícone temático em traço e ícone de notificação próprio (antes eram as camadas de exemplo do Expo).
 - Código de barras: consulta direta à Open Food Facts de produção (User-Agent, variações UPC-A/EAN-13), com a rota do Caneto como reserva. A rota do servidor apontava para o ambiente de teste da OFF.

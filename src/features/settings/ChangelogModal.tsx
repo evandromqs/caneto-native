@@ -24,6 +24,16 @@ interface VersionItem {
 
 const VERSIONS: VersionItem[] = [
   {
+    version: 'v1.3.6',
+    date: '31 de Dezembro de 2026',
+    title: 'Lojas por perto na ordem certa e menos falhas escondidas',
+    highlights: [
+      { tag: 'correcao', text: 'Vincular loja mostra supermercados e atacadistas por perto, do mais perto para o mais longe.' },
+      { tag: 'correcao', text: 'Adicionar um produto sugerido, adicionar produtos de uma loja ou excluir um produto agora avisa quando algo dá errado.' },
+      { tag: 'melhoria', text: 'Fotos da etiqueta de preço e da nota fiscal ficam mais leves, e a lista sincroniza mais rápido.' },
+    ],
+  },
+  {
     version: 'v1.3.5',
     date: '31 de Dezembro de 2026',
     title: 'Ícone novo, código de barras que funciona e avisos com a cara do Caneto',
