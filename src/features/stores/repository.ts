@@ -75,6 +75,17 @@ function haversine(lat1: number, lon1: number, lat2: number, lon2: number): numb
   return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
+/**
+ * Lojas por perto para vincular à lista: supermercados e atacadistas juntos, sem repetir.
+ * A busca padrão do servidor é por "supermercado" e deixava atacadistas (como o Atacadão) de fora.
+ */
+export async function searchNearbyStores(coords: Coordinates): Promise<Store[]> {
+  const results = await Promise.allSettled([searchStores('', 'all', coords), searchStores('', 'wholesale', coords)]);
+  const ok = results.filter((result): result is PromiseFulfilledResult<Store[]> => result.status === 'fulfilled');
+  if (!ok.length) throw (results[0] as PromiseRejectedResult).reason;
+  return [...new Map(ok.flatMap(result => result.value).map(store => [store.id, store])).values()];
+}
+
 export async function searchStores(query = '', category: StoreCategory = 'all', coords?: Coordinates, catalogOnly = false): Promise<Store[]> {
   const q = query.trim().slice(0, 160);
   const params = new URLSearchParams();

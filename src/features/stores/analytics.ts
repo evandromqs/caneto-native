@@ -45,6 +45,19 @@ export function formatDistance(km: number): string {
   return km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(1).replace('.', ',')} km`;
 }
 
+function distanceOf(store: Store): number {
+  if (store.distanceKm != null) return store.distanceKm;
+  const match = store.distance?.match(/([\d.,]+)\s*(km|m)\b/i);
+  if (!match) return Number.POSITIVE_INFINITY;
+  const value = Number(match[1].replace(',', '.'));
+  return Number.isFinite(value) ? (match[2].toLowerCase() === 'km' ? value : value / 1000) : Number.POSITIVE_INFINITY;
+}
+
+/** Só a distância: a loja mais perto primeiro; sem distância conhecida, vai para o fim. */
+export function compareByDistance(a: Store, b: Store): number {
+  return distanceOf(a) - distanceOf(b) || a.name.localeCompare(b.name, 'pt-BR');
+}
+
 /** Proximidade (diferença > 1,5 km), depois maior catálogo, depois preço mais recente. */
 export function compareStores(a: Store, b: Store): number {
   if (a.distanceKm != null && b.distanceKm != null) {

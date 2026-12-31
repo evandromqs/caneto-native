@@ -10,8 +10,8 @@ import { SkeletonGroup, SkeletonStoreCard } from '../../ui/Skeleton';
 import { getErrorMessage } from '../../ui/error';
 import { openAppSettings } from '../../ui/PermissionGate';
 import { normalizeStoreText, type CatalogLite, type Coordinates, type Store, type StoreCategory } from './model';
-import { linkStoreToList, loadStoreDetails, searchStores } from './repository';
-import { bestProductMatch, compareStores, compareWithList, formatDistance, formatProductName, haversineKm } from './analytics';
+import { linkStoreToList, loadStoreDetails, searchNearbyStores, searchStores } from './repository';
+import { bestProductMatch, compareByDistance, compareStores, compareWithList, formatDistance, formatProductName, haversineKm } from './analytics';
 import { useFavoriteStores } from './favorites';
 import { OsmMap } from './OsmMap';
 import { NewStoreModal } from './NewStoreModal';
@@ -117,7 +117,9 @@ export function StoreExplorer({ onSelectStore, onAddProduct, availableLists, onI
     }
     const timer = setTimeout(() => {
       setLoading(true); setError('');
-      searchStores(query, category, lat != null && lng != null ? { lat, lng } : undefined, explore).then(rows => {
+      const here = lat != null && lng != null ? { lat, lng } : undefined;
+      const request = !explore && !query.trim() && here ? searchNearbyStores(here) : searchStores(query, category, here, explore);
+      request.then(rows => {
         if (!active) return;
         const cleanRows = rows.filter(isValidStoreRow);
         setStores(cleanRows);
@@ -170,7 +172,8 @@ export function StoreExplorer({ onSelectStore, onAddProduct, availableLists, onI
       }
       merged.set(store.id, combined);
     }
-    return [...merged.values()].sort(compareStores).slice(0, 80);
+    // Ao vincular uma loja, a ordem é só por distância: a mais perto primeiro.
+    return [...merged.values()].sort(explore ? compareStores : compareByDistance).slice(0, 80);
   }, [stores, savedStores, savedCatalog, enrichedById, explore, query, lat, lng]);
 
   const rows = useMemo<Row[]>(() => {
